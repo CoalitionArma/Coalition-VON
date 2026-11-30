@@ -3,5 +3,7 @@ SCR_BaseGameMode {
  components {
   CVON_VONGameModeComponent "{6624E607CC6D4CC8}" {
   }
+  CVON_TelephoneNetworkComponent "{29A771CB2AD45288}" {
+  }
  }
 }

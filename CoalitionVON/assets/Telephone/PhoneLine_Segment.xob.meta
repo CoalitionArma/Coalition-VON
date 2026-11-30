@@ -1,0 +1,32 @@
+MetaFileClass {
+ Name "{D28EBD9238131E72}assets/Telephone/PhoneLine_Segment.xob"
+ Configurations {
+  FBXResourceClass PC {
+   MaterialAssigns {
+    MaterialAssignClass "{DAB9D9B028F1A19C}" {
+     SourceMaterial "CVON_Wire"
+     AssignedMaterial "{B926AD47FF2ABAE1}assets/Telephone/Data/CVON_Wire.emat"
+    }
+   }
+   MeshParams {
+    MeshParam PhoneLine_Segment {
+    }
+   }
+   Common TXOCommonClass "{8E5D9DD9D556B07A}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.0"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+  }
+  FBXResourceClass PS4 : PC {
+  }
+  FBXResourceClass PS5 : PC {
+  }
+  FBXResourceClass HEADLESS : PC {
+  }
+ }
+}

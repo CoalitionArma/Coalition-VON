@@ -1,0 +1,61 @@
+GenericEntity : "{172585DCA4F947FE}Prefabs/Props/Furniture/PhoneTable_01_khaki.et" {
+ ID "F0DBA538AC2A0552"
+ components {
+  MeshObject "{5872F0EB7FA40561}" {
+   Object "{A7B9DC41050B6BCC}Assets/Props/Furniture/PhoneTable_01/PhoneTable_01_housingAssembly.xob"
+  }
+  ActionsManagerComponent "{11F6A1C9342FB785}" {
+   ActionContexts {
+    UserActionContext "{2CB6337525B58582}" {
+     ContextName "default"
+     Position PointInfo "{E1F0C619A3066452}" {
+      Offset 0 0.05 0
+     }
+     Radius 0.35
+    }
+   }
+   additionalActions {
+    CVON_TelephoneHandsetAction "{E35BB24163BDE8BF}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{5C77B17D366F1F3D}" {
+      Name "Pick Up Receiver"
+     }
+     Duration 0.5
+    }
+    CVON_TelephoneLineAction "{9385A3397AA3630F}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{BFA3618B7D30F2BE}" {
+      Name "Lay Phone Line From Here"
+     }
+     Duration 1.5
+    }
+    CVON_TelephoneDisconnectAction "{1CDB8B7349B1F972}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{B241880F52AC9743}" {
+      Name "Disconnect Phone Lines"
+     }
+     Duration 4
+    }
+   }
+  }
+  CVON_TelephoneComponent "{FFD07961756F28E6}" {
+   m_sHandsetPrefab "{8EA70BCD8D46B73E}Prefabs/Props/Military/Telephone/Telephone_Khaki_Handset.et"
+   m_vHandsetOffset 0 0.1189 -0.045
+   m_vHandsetAngles 0 180 0
+   m_sHeldBone "RightHandProp"
+   m_vHeldOffset -0.0117 -0.0407 -0.0001
+   m_vLinePoint 0 0.02 0
+  }
+  RplComponent "{5624A88DC2D9928D}" {
+   Enabled 1
+  }
+  Hierarchy "{3B6E1E3F72874C6F}" {
+  }
+ }
+}

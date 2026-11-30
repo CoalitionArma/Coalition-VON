@@ -1,0 +1,32 @@
+GenericEntity : "{6E9190BC2713551D}Prefabs/Compositions/Slotted/BuildableComposition_Base.et" {
+ ID "5282DCB5DFC8538F"
+ components {
+  RigidBody "{5E96A067A67C5029}" {
+   Geometries {
+    PhysicsBoxGeometry UserAction {
+     Extents 0.3 0.3 0.3
+    }
+   }
+  }
+  ActionsManagerComponent "{5D66ED1096104FD8}" {
+   ActionContexts {
+    UserActionContext "{5D66ED108A2039E0}" {
+     Radius 0.3
+    }
+   }
+  }
+  Hierarchy "{5E3EFE4FBC128B39}" {
+  }
+ }
+ {
+  GenericEntity : "{E8DAAD031375927E}Prefabs/Props/Military/Telephone/Telephone_Khaki.et" {
+   ID "FD148278CE4E59A5"
+   components {
+    Hierarchy "{3B6E1E3F72874C6F}" {
+     Enabled 1
+    }
+   }
+   coords 0.45 0 0
+  }
+ }
+}

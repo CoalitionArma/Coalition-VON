@@ -1,0 +1,36 @@
+MetaFileClass {
+ Name "{7798527ABFA165A9}assets/Telephone/FieldTelephone_01_Handset.xob"
+ Configurations {
+  FBXResourceClass PC {
+   MaterialAssigns {
+    MaterialAssignClass "{8E5D5B7E417661F2}" {
+     SourceMaterial "CVON_Phone_Black"
+     AssignedMaterial "{F8632545E53AD9F1}assets/Telephone/Data/CVON_Phone_Black.emat"
+    }
+    MaterialAssignClass "{435CECBECA3EA3ED}" {
+     SourceMaterial "CVON_Phone_Metal"
+     AssignedMaterial "{1FC869D2B756FF56}assets/Telephone/Data/CVON_Phone_Metal.emat"
+    }
+   }
+   MeshParams {
+    MeshParam FieldTelephone_01_Handset {
+    }
+   }
+   Common TXOCommonClass "{ECD3951EF3887EB0}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.0"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+  }
+  FBXResourceClass PS4 : PC {
+  }
+  FBXResourceClass PS5 : PC {
+  }
+  FBXResourceClass HEADLESS : PC {
+  }
+ }
+}

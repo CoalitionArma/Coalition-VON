@@ -1,0 +1,13 @@
+GenericEntity : "{CC2ED0E0B73079DC}PrefabsEditable/Auto/Props/Military/Telephone/E_Telephone_Khaki_Built.et" {
+ ID "F0DBA538AC2A0552"
+ components {
+  CVON_TelephoneComponent "{FFD07961756F28E6}" {
+   m_iPrewiredNetwork 1
+  }
+  SCR_EditableEntityComponent "{E2A829CC68552CFF}" {
+   m_UIInfo SCR_EditableEntityUIInfo "{5298E609432D192D}" {
+    Name "#CVON-EditableEntity_FieldTelephone_Khaki_Prewired_Name"
+   }
+  }
+ }
+}

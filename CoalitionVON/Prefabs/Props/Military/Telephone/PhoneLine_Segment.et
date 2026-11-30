@@ -1,0 +1,43 @@
+GenericEntity {
+ ID "6C6398B1DD0736AA"
+ components {
+  MeshObject "{B589E09FB7705C0A}" {
+   Object "{D28EBD9238131E72}assets/Telephone/PhoneLine_Segment.xob"
+  }
+  RigidBody "{CB94A26F1310696D}" {
+   ResponseIndex "NoCollision"
+   Geometries {
+    PhysicsBoxGeometry UserAction {
+     LayerPreset "Interaction"
+     Extents 0.4 0.3 1
+    }
+   }
+   Static 1
+  }
+  ActionsManagerComponent "{96C3054AFA06FFF0}" {
+   ActionContexts {
+    UserActionContext "{2C5F5F94AEB8F91A}" {
+     ContextName "default"
+     Position PointInfo "{B0C5E9B3278F1DFC}" {
+     }
+     Radius 3
+    }
+   }
+   additionalActions {
+    CVON_PhoneLineSegmentAction "{4177D9516531A2CD}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{EB2376706C91EEB9}" {
+      Name "Cut Phone Line"
+     }
+     Duration 2
+    }
+   }
+  }
+  CVON_PhoneLineSegmentComponent "{F8631F7EB9F6B777}" {
+  }
+  RplComponent "{A3D7E15B90C2F648}" {
+  }
+ }
+}
