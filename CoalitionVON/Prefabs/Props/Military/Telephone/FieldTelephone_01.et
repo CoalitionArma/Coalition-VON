@@ -1,0 +1,61 @@
+GenericEntity {
+ ID "23AE3A41BA409609"
+ components {
+  MeshObject "{299E6697603ACDF9}" {
+   Object "{4C62FC6016939BC3}assets/Telephone/Field_Telephone_WW2_Base.xob"
+  }
+  RigidBody "{B3FEF44744758C64}" {
+   ModelGeometry 1
+   Static 1
+  }
+  ActionsManagerComponent "{26C5A3324BBADFBA}" {
+   ActionContexts {
+    UserActionContext "{84778DE02F5F537E}" {
+     ContextName "default"
+     Position PointInfo "{384DA323D441BB5E}" {
+      Offset 0 0.1 0
+     }
+     Radius 0.35
+    }
+   }
+   additionalActions {
+    CVON_TelephoneHandsetAction "{B5B16A76FE4C9556}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{DF0924B913F7B69E}" {
+      Name "#CVON-Action_PickUpReceiver"
+     }
+     Duration 0.5
+    }
+    CVON_TelephoneLineAction "{74114690A02BA1E8}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{B79CDF344DA4FA65}" {
+      Name "#CVON-Action_LayLine"
+     }
+     Duration 1.5
+    }
+    CVON_TelephoneDisconnectAction "{147678B0ACC4C478}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{B829DA1499926993}" {
+      Name "#CVON-Action_DisconnectLines"
+     }
+     Duration 4
+    }
+   }
+  }
+  CVON_TelephoneComponent "{4124301481340EFD}" {
+   m_sHandsetPrefab "{A6AF06B16BCA7509}Prefabs/Props/Military/Telephone/FieldTelephone_01_Handset.et"
+   m_vHandsetOffset 0 0.112 0.012
+   m_vLinePoint 0 0.02 0
+  }
+  RplComponent "{37837319ADCF553B}" {
+  }
+  Hierarchy "{B191BD84D0471831}" {
+  }
+ }
+}

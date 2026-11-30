@@ -1,0 +1,16 @@
+GenericEntity {
+ ID "6E8BA58BA126F627"
+ components {
+  MeshObject "{9585E68A68893013}" {
+   Object "{8AFFC1E1E754EBCC}Assets/Props/Furniture/PhoneTable_01/PhoneTable_01_handset.xob"
+   Materials {
+    MaterialAssignClass "{02FDEF8213E27F31}" {
+     SourceMaterial "PhoneTable_01"
+     AssignedMaterial "{34327F674A467063}Assets/Props/Furniture/PhoneTable_01/Data/PhoneTable_01_khaki.emat"
+    }
+   }
+  }
+  Hierarchy "{F22C16052E098413}" {
+  }
+ }
+}

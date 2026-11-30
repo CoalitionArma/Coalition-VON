@@ -1,0 +1,31 @@
+GenericEntity : "{E8DAAD031375927E}Prefabs/Props/Military/Telephone/Telephone_Khaki.et" {
+ ID "F0DBA538AC2A0552"
+ components {
+  SCR_EditableEntityComponent "{E2A829CC68552CFF}" : "{996046FE206C699A}Prefabs/Editor/Components/Default_SCR_EditableEntityComponent.ct" {
+   m_UIInfo SCR_EditableEntityUIInfo "{5298E609432D192D}" {
+    Name "#CVON-EditableEntity_FieldTelephone_Name"
+    m_Image "{DEC6577B2111DD3D}UI/Textures/EditorPreviews/Auto/Props/Furniture/E_PhoneTable_01_khaki.edds"
+    m_aAuthoredLabels {
+    }
+    m_aAutoLabels {
+     THEME_MILITARY ENTITYTYPE_OBJECT SIZE_S
+    }
+   }
+  }
+  SCR_PreviewEntityComponent "{2112C2B8FF41D37B}" : "{6CADA7A88A6265FD}Prefabs/Editor/Components/PreviewEntityComponentClass.ct" {
+   m_bRuntime 0
+   m_aEntries {
+    SCR_BasePreviewEntry "{79B8210B996292F0}" {
+     m_iParentID -1
+     m_Mesh "{8709DD4724365C41}Assets/Props/Furniture/PhoneTable_01/PhoneTable_01.xob"
+     m_Flags EDITABLE
+     m_Shape MESH
+     m_iPivotID ""
+     m_vScale 1 1 1
+     m_vPosition 0 0 0
+     m_vAngles 0 0 0
+    }
+   }
+  }
+ }
+}

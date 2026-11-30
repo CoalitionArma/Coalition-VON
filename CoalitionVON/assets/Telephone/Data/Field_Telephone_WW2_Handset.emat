@@ -1,0 +1,5 @@
+MatPBRBasic {
+ RoughnessScale 0.7
+ MetalnessScale 0
+ BCRMap "{1C10F14B6AA2FB10}assets/Telephone/Data/Field_Telephone_WW2_Handset_BCR.edds"
+}

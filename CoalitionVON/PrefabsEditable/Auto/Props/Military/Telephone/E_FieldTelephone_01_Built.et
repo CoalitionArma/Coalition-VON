@@ -1,0 +1,31 @@
+GenericEntity : "{2D127D524EE11F26}Prefabs/Props/Military/Telephone/FieldTelephone_01.et" {
+ ID "23AE3A41BA409609"
+ components {
+  SCR_EditableEntityComponent "{59D7BB52FB723475}" : "{996046FE206C699A}Prefabs/Editor/Components/Default_SCR_EditableEntityComponent.ct" {
+   m_UIInfo SCR_EditableEntityUIInfo "{5298E609432D192D}" {
+    Name "#CVON-EditableEntity_FieldTelephone_Name"
+    m_Image "{6B1D4E8F2A9C7035}UI/Textures/EditorPreviews/Auto/Props/Military/Telephone/E_FieldTelephone_01.edds"
+    m_aAuthoredLabels {
+    }
+    m_aAutoLabels {
+     THEME_MILITARY ENTITYTYPE_OBJECT SIZE_S
+    }
+   }
+  }
+  SCR_PreviewEntityComponent "{37B83E8BBC9F50FF}" : "{6CADA7A88A6265FD}Prefabs/Editor/Components/PreviewEntityComponentClass.ct" {
+   m_bRuntime 0
+   m_aEntries {
+    SCR_BasePreviewEntry "{4D24E56656E7AD0D}" {
+     m_iParentID -1
+     m_Mesh "{4C62FC6016939BC3}assets/Telephone/Field_Telephone_WW2_Base.xob"
+     m_Flags EDITABLE
+     m_Shape MESH
+     m_iPivotID ""
+     m_vScale 1 1 1
+     m_vPosition 0 0 0
+     m_vAngles 0 0 0
+    }
+   }
+  }
+ }
+}

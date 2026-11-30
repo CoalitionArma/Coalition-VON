@@ -1,0 +1,39 @@
+MetaFileClass {
+ Name "{8097ED87745B2E3D}assets/Telephone/PhoneLineSpool_01.xob"
+ Configurations {
+  FBXResourceClass PC {
+   MaterialAssigns {
+    MaterialAssignClass "{9381139288A006BE}" {
+     SourceMaterial "CVON_PhoneLineSpool_01"
+     AssignedMaterial "{339658E525691644}assets/Telephone/Data/CVON_PhoneLineSpool_01.emat"
+    }
+   }
+   MeshParams {
+    MeshParam PhoneLineSpool_01 {
+    }
+   }
+   GeometryParams {
+    GeometryParam UBX_PhoneLineSpool_01 {
+     SurfaceProperties {
+      "{CE9253778DD8FBDE}Common/Materials/Game/metal.gamemat"
+     }
+    }
+   }
+   Common TXOCommonClass "{55F468859ADCB54B}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.0"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+  }
+  FBXResourceClass PS4 : PC {
+  }
+  FBXResourceClass PS5 : PC {
+  }
+  FBXResourceClass HEADLESS : PC {
+  }
+ }
+}

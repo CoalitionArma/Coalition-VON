@@ -1,0 +1,52 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "#CVON-Item_PhoneLineSpool_Name"
+     Description "#CVON-Item_PhoneLineSpool_Description"
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 1
+     SizeSetupStrategy Manual
+     ItemDimensions 5 5 5
+     ItemVolume 300
+    }
+    ItemAnimationAttributes ItemAnimationAttributes "{7A41C0E95D2B8F36}" {
+     AnimationAttachments {
+      AnimationAttachmentInfo "{4D8E2F6A91C3B057}" {
+       AnimGraph "{44A1E0130301E5F5}Assets/Items/Equipment/workspaces/MedicalKit_supplies.agr"
+       AnimInstance "{A9CBB5C81F08B71B}Assets/Items/Equipment/workspaces/MedicalKit_supplies.asi"
+       BindingName "Gadget"
+      }
+     }
+     HandAdditiveTranslation 0 0 0
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{3E9A6C2D81F4B057}" {
+      CameraPreset Front
+      CameraOrbitAngles -25 25 0
+      CameraDistanceToItem 2.6
+      FOV 10
+     }
+    }
+    m_Size SLOT_1x1
+    m_SlotType SLOT_GADGETS_STORAGE
+    m_bStackable 0
+   }
+  }
+  MeshObject "{E23C5AC5B4B14C05}" {
+   Object "{8097ED87745B2E3D}assets/Telephone/PhoneLineSpool_01.xob"
+  }
+  CVON_PhoneLineSpoolComponent "{85819597C308CE13}" {
+   m_eAnimVariable ADRIANOV
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   additionalActions {
+    SCR_EquipItemAction "{2B6F9D14C8A7E350}" : "{068D8D646964D12A}Prefabs/Characters/Core/Actions/EquipGadgetAction.conf" {
+    }
+   }
+  }
+ }
+}
