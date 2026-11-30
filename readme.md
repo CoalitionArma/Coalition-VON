@@ -188,9 +188,11 @@ A station is a radio set placed in the world, like a field radio on a desk at a 
 
 Drag one into a world with CVON's gamemode and it works.
 
-- **Key:** a set starts unkeyed. The first military player to use it fills it from their own radio, as the crew fill a vehicle radio, and it keeps that key. Set `m_sFactionKeyOverride` on the placed set to key it from the start.
-- **Handset:** "Pick Up Handset" within 2 m of the set. It works like a manpack's handset: the set goes on your radio keys after your own radios, and only the holder can talk on it or tune it. The server takes it back past 4 m from the set, or if you die or leave.
-- **Speaker:** "Turn Speaker On" / "Turn Speaker Off" for anyone within 2.5 m of the set, or the holder's "Toggle Radio Speaker" keybind. It plays from the set out to 15 m (`m_iSpeakerRange`), like a manpack's speaker. It starts off unless `m_bSpeakerOnByDefault` is set.
+- **Key:** a set starts unkeyed and silent. The first military player to pick up its handset fills it with their key and channel list, as the crew fill a vehicle radio, and it keeps that key. The speaker switch doesn't key it. Whoever reaches an unkeyed set first keys it, so set `m_sFactionKeyOverride` on a side's own sets to key them from the start. Any faction that reaches a keyed set can use it.
+- **Start frequency:** a keyed set starts on its own frequency, whatever channel the player keying it is on. That is `m_sStartFrequency` when it is set. When it is empty, it is the faction's radio frequency if there is no frequency config, otherwise the config's first long-range frequency, and channel 1 if neither gives one.
+- **Re-keying** (`m_bAllowRekey`, off by default): with it on, a handset holder from a military faction that isn't on the set's key gets "Fill With Your Key". The set takes their key and channel list and goes back to its start frequency.
+- **Handset:** "Pick Up Handset" within 2 m of the set. It works like a manpack's handset: the set goes on your radio keys after your own radios, and only the holder can talk on it or tune it. The holder also gets "Change Channel" on the set, which opens its radio menu. The server takes the handset back past 4 m from the set, or if you are knocked out, die or leave.
+- **Speaker:** "Turn Speaker On" / "Turn Speaker Off" for anyone within 2.5 m of the set, or the holder's "Toggle Radio Speaker" keybind. An unkeyed set stays silent with the switch on. It plays from the set out to 15 m (`m_iSpeakerRange`), like a manpack's speaker. It starts off unless `m_bSpeakerOnByDefault` is set.
 - **Settings:** a station is a long-range set (20 km, the PRC-117's terrain loss) and follows the server settings like any radio. `m_bHandheldSpeakers` and `m_bDroppedRadiosTransmit` don't affect it.
 
 # Field telephones and phone lines

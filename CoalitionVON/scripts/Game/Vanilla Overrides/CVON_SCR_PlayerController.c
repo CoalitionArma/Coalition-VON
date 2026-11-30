@@ -404,8 +404,7 @@ modded class SCR_PlayerController
 		if (!radio || !radio.CanUseSpeaker())
 			return;
 
-		//Station: anyone alive at the set or holding its handset, and the first military user keys it, as
-		//picking up its handset does. Vehicle radio: crew only. Carried radio: its carrier only.
+		//Vehicle radio: crew only. Carried radio: its carrier only.
 		IEntity player = GetControlledEntity();
 		CVON_StationaryRadioComponent station = CVON_StationaryRadioComponent.Cast(radio);
 		CVON_VehicleRadioComponent vehicleRadio = CVON_VehicleRadioComponent.Cast(radio);
@@ -413,7 +412,6 @@ modded class SCR_PlayerController
 		{
 			if (!station.IsWithinReach(player, CVON_StationaryRadioComponent.SPEAKER_SWITCH_REACH) && !station.CanOperate(player))
 				return;
-			station.KeyFillFromFirstUser(player);
 		}
 		else if (vehicleRadio)
 		{
@@ -425,6 +423,22 @@ modded class SCR_PlayerController
 			return;
 		}
 		radio.ToggleSpeakerServer();
+	}
+
+	//Only the server can fill a radio, so the holder's action has to ask for it
+	//==========================================================================================================================================================================
+	void RekeyStation(RplId radioId)
+	{
+		Rpc(RpcAsk_RekeyStation, radioId);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	void RpcAsk_RekeyStation(RplId radioId)
+	{
+		CVON_StationaryRadioComponent station = CVON_StationaryRadioComponent.Cast(FindRadioComponent(radioId));
+		if (!station || !station.CanRekey(GetControlledEntity()))
+			return;
+		station.KeyFillFromCrew(GetControlledEntity());
 	}
 
 	//Only a station's handset holder may switch or tune it; other radios are not checked here
@@ -640,9 +654,6 @@ modded class SCR_PlayerController
 		container.m_bPickup = false; // their own transmission replaces a pickup
 		container.m_eVonType = CVON_EVONType.SPEAKER;
 		container.m_sFrequency = VONContainer.m_sFrequency;
-		//A station's speaker checks the time deviation too (SCR_VONController.ComputeSpeakerLR)
-		if (CVON_StationaryRadioComponent.Cast(FindRadioComponent(speakerId)))
-			container.m_iTimeDeviation = VONContainer.m_iTimeDeviation;
 		container.m_iRadioId = VONContainer.m_iRadioId;
 		container.m_sFactionKey = VONContainer.m_sFactionKey;
 		container.m_iInterference = VONContainer.m_iInterference;
@@ -692,6 +703,66 @@ modded class SCR_PlayerController
 		m_aLocalEntries.Remove(playerIdToRemove);
 		// Their mic stops picking up the people around them; and if they were picked up by someone
 		// else's radio, that pickup can take over again
+		m_mVoicePickups.Remove(playerIdToRemove);
+		ReconcileVoicePickups();
+	}
+
+	//Station deliveries have their own RPCs because the ordinary ones overwrite or remove an intercom or phone entry
+	protected bool HasIntercomEntry(int playerId)
+	{
+		CVON_VONContainer container = m_aLocalEntries.Get(playerId);
+		return container && container.m_eVonType == CVON_EVONType.DIRECT && container.m_bOnIntercom;
+	}
+
+	void AddStationVONBroadcast(CVON_VONContainer VONContainer, int playerId, vector senderOrigin, float maxDistance)
+	{
+		Rpc(RpcAsk_AddStationVONBroadcast, VONContainer, playerId, senderOrigin, maxDistance);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	void RpcAsk_AddStationVONBroadcast(CVON_VONContainer VONContainer, int playerId, vector senderOrigin, float maxDistance)
+	{
+		if (!HasIntercomEntry(playerId))
+			RpcAsk_AddLocalVONBroadcast(VONContainer, playerId, senderOrigin, maxDistance);
+	}
+
+	void AddStationSpeakerBroadcast(CVON_VONContainer VONContainer, int playerId, vector senderOrigin, float maxDistance, RplId speakerId, int speakerRange, bool stationSpeaker)
+	{
+		Rpc(RpcAsk_AddStationSpeakerBroadcast, VONContainer, playerId, senderOrigin, maxDistance, speakerId, speakerRange, stationSpeaker);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	void RpcAsk_AddStationSpeakerBroadcast(CVON_VONContainer VONContainer, int playerId, vector senderOrigin, float maxDistance, RplId speakerId, int speakerRange, bool stationSpeaker)
+	{
+		if (HasIntercomEntry(playerId))
+			return;
+		RpcAsk_AddLocalSpeakerBroadcast(VONContainer, playerId, senderOrigin, maxDistance, speakerId, speakerRange);
+		if (!stationSpeaker)
+			return;
+
+		//Stored with the entry so the gain path never has to ask what the speaker is
+		CVON_VONContainer container = m_aLocalEntries.Get(playerId);
+		if (!container || container.m_eVonType != CVON_EVONType.SPEAKER || container.m_SpeakerRplId != speakerId)
+			return;
+		container.m_StationSpeakerRplId = speakerId;
+		container.m_iTimeDeviation = VONContainer.m_iTimeDeviation;
+	}
+
+	void RemoveStationVONBroadcast(int playerIdToRemove)
+	{
+		Rpc(RpcAsk_RemoveStationVONBroadcast, playerIdToRemove);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	void RpcAsk_RemoveStationVONBroadcast(int playerIdToRemove)
+	{
+		if (!HasIntercomEntry(playerIdToRemove))
+		{
+			RpcAsk_RemoveLocalVONBroadcast(playerIdToRemove);
+			return;
+		}
+
+		//The entry stays, but what their radio mic picked up ends with the call
 		m_mVoicePickups.Remove(playerIdToRemove);
 		ReconcileVoicePickups();
 	}
@@ -1038,7 +1109,7 @@ modded class SCR_PlayerController
 
 		//Holding a station's handset and raising the headset: lowering took us off every frequency, so the
 		//station's calls already under way are joined again (the sender's own id, not the one in the message)
-		CVON_StationaryRadioComponent station = CVON_StationaryRadioComponent.Cast(gamemode.GetHeldHandset(GetControlledEntity()));
+		CVON_StationaryRadioComponent station = gamemode.GetHeldStation(GetPlayerId());
 		if (!station)
 			return;
 

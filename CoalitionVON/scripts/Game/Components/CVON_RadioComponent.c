@@ -579,10 +579,11 @@ class CVON_RadioComponent: ScriptComponent
 			foreach (CVON_GroupFrequencyContainer groupContainer: gamemode.m_FreqConfig.m_aPresetGroupFrequencyContainers)
 				AddGroupFrequencies(groupContainer, SRFrequencies, LRFrequencies);
 
-			//A station in a world with no faction manager gets the preset frequencies only
+			//A radio can initialise with no faction manager, and the preset frequencies still apply
+			FactionManager factionManager = GetGame().GetFactionManager();
 			SCR_Faction faction;
-			if (!CVON_StationaryRadioComponent.Cast(this) || GetGame().GetFactionManager())
-				faction = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey(factionKey));
+			if (factionManager)
+				faction = SCR_Faction.Cast(factionManager.GetFactionByKey(factionKey));
 			if (faction && faction.GetCallsignInfo())
 			{
 				foreach (CVON_GroupFrequencyContainer overrideContainer: faction.GetCallsignInfo().m_aGroupFrequencyOverrides)
@@ -635,13 +636,7 @@ class CVON_RadioComponent: ScriptComponent
 		return true;
 	}
 
-	//Authority: "key fill" from a user. If the radio isn't on their encryption it takes their key and
-	//channels, copied from their own radio so it matches however the mission set their radios up (frequency
-	//config, the Lobby's faction channels); with no radio of their own, from their faction. Used by a
-	//vehicle's crew (VONVehicleKeyFill keybind, or automatically when the radio has no key at all) and by
-	//the first user of a station (CVON_StationaryRadioComponent). Until then the radio keeps its key and
-	//goes on playing that traffic. A vehicle's prefab faction often isn't the players' (vanilla "US"
-	//vehicles, "BLUFOR" players).
+	//Authority: a prefab's faction often isn't its users', so the radio keeps its key until someone on another fills it
 	//==========================================================================================================================================================================
 	void KeyFillFromCrew(IEntity character)
 	{
@@ -663,30 +658,21 @@ class CVON_RadioComponent: ScriptComponent
 			m_sFactionKey = crewKey;
 			m_sOriginalFactionKey = crewKey;
 			m_aChannels.InsertAll(crewRadio.m_aChannels);
-			SelectStartingChannel(crewRadio);
 		}
 		else
 		{
 			InitializeForFaction(crewKey);
-			SelectStartingChannel(null);
 		}
 
+		SelectStartingChannel();
 		ApplyKeyForFrequency();
 		BumpAndNotify();
 	}
 
-	//Authority, after a key fill: start on the channel, frequency and time deviation of the user's radio the
-	//channels were copied from. Null when there was none to copy: InitializeForFaction built the channels
-	//and OnChannelsInitialized picked where the radio starts. Vehicle radios pick their own start.
+	//Authority: a key fill replaces the channel list, so radios with a start channel of their own override this
 	//==========================================================================================================================================================================
-	protected void SelectStartingChannel(CVON_RadioComponent userRadio = null)
+	protected void SelectStartingChannel()
 	{
-		if (!userRadio)
-			return;
-
-		m_iCurrentChannel = userRadio.m_iCurrentChannel;
-		m_sFrequency = userRadio.m_sFrequency;
-		m_iTimeDeviation = userRadio.m_iTimeDeviation;
 	}
 
 	//The user's own radio to copy channels from: a long-range one if they have it

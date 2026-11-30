@@ -2,22 +2,14 @@ class CVON_StationaryRadioComponentClass: CVON_RadioComponentClass
 {
 }
 
-//A radio set placed in the world, like a field radio on a desk at a command post. Nobody carries it: the
-//set is its own carrier, it never counts as dropped, and its speaker carries the full m_iSpeakerRange.
-//
-//Key: a mission maker can set m_sFactionKeyOverride to key the set from the start. Left empty, the set
-//stays unkeyed and silent until the first player of a military faction grabs its handset; it then takes
-//that player's key, channels and net (CVON_RadioComponent.KeyFillFromCrew) and keeps them for good.
-//Handset: picked up within m_fHandsetReach of the set, pulled out of the hand beyond m_fHandsetCordLength,
-//and dropped when the holder is knocked out, dies or leaves.
-//Speaker: plays out loud for the people around the set; m_bSpeakerOnByDefault sets how it starts.
+//Nobody carries a set placed in the world, so it stands in as its own carrier and never counts as dropped
 //==========================================================================================================================================================================
 class CVON_StationaryRadioComponent: CVON_RadioComponent
 {
 	[Attribute("", desc: "Faction key the set starts with (e.g. BLUFOR). Empty: the first player of a military faction to grab the handset keys it with their own.")]
 	string m_sFactionKeyOverride;
 
-	[Attribute("", desc: "Frequency the set starts on when it is keyed by its faction key, or by a player who carries no radio of their own. Empty: the faction's long-range frequency when there is no frequency config, else the config's first long-range frequency, else channel 1.")]
+	[Attribute("", desc: "Frequency the set starts on whenever it is keyed. Empty: the faction's long-range frequency when there is no frequency config, else the config's first long-range frequency, else channel 1.")]
 	string m_sStartFrequency;
 
 	[Attribute("0", desc: "The speaker starts on")]
@@ -29,8 +21,38 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 	[Attribute("4", desc: "Metres from the set before the cord pulls the handset out of your hand")]
 	float m_fHandsetCordLength;
 
+	[Attribute("0", desc: "Can be re-keyed: a player of another military faction holding the handset can fill the set with their key")]
+	bool m_bAllowRekey;
+
 	static const int STATION_RADIO_RANGE = 20000;	// metres, used when the prefab leaves m_iRadioRange unset
 	static const float SPEAKER_SWITCH_REACH = 2.5;	// metres from the set to reach its speaker switch
+
+	int m_iHolderPlayerId;	// server: the gamemode's key for removing this set's holder without a search
+	protected bool m_bKeyFilling;
+
+	//Lets paths shared with other radios skip station bookkeeping where there is no station
+	protected static ref array<CVON_StationaryRadioComponent> s_aStations = {};
+
+	static bool Exists()
+	{
+		return !s_aStations.IsEmpty();
+	}
+
+	//A user action's owner can already be gone when it is queried
+	static CVON_StationaryRadioComponent FindStation(IEntity owner)
+	{
+		if (!owner)
+			return null;
+		return CVON_StationaryRadioComponent.Cast(owner.FindComponent(CVON_StationaryRadioComponent));
+	}
+
+	void ~CVON_StationaryRadioComponent()
+	{
+		s_aStations.RemoveItem(this);
+		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
+		if (gamemode)
+			gamemode.ForgetStation(this);
+	}
 
 	//The set is the radio's carrier
 	//==========================================================================================================================================================================
@@ -71,6 +93,7 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 	override void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
+		s_aStations.Insert(this);
 		//Frames until the set is keyed (the gamemode may not exist yet at post init)
 		SetEventMask(owner, EntityEvent.FRAME);
 
@@ -105,11 +128,16 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 		InitializeForFaction(m_sFactionKeyOverride);
 	}
 
-	//Authority: tune to m_sStartFrequency, adding it to the channel list if the list doesn't have it. With no
-	//start frequency and no frequency config, the faction's long-range frequency; otherwise the config's first
-	//long-range frequency, else channel 1. Sets the channel and the frequency together so they always agree.
+	//Rebuilt channels move every index, so the start frequency is picked again
 	//==========================================================================================================================================================================
 	override protected void OnChannelsInitialized()
+	{
+		SelectStartingChannel();
+	}
+
+	//Copied channels bypass faction initialization, so the set picks its own net and registers its speaker here
+	//==========================================================================================================================================================================
+	override protected void SelectStartingChannel()
 	{
 		string startFrequency = m_sStartFrequency;
 		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
@@ -143,40 +171,86 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 
 		m_iCurrentChannel = index + 1;
 		m_sFrequency = m_aChannels.Get(index);
-	}
 
-	//Authority, after a key fill from a user's radio: its net, and the key that radio uses on it. Copied
-	//channels don't go through InitializeForFaction, so the speaker is registered here. Keyed mid-call with its
-	//speaker on, it joins the calls already under way.
-	//==========================================================================================================================================================================
-	override protected void SelectStartingChannel(CVON_RadioComponent userRadio = null)
-	{
-		super.SelectStartingChannel(userRadio);
-
-		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
 		if (!gamemode)
 			return;
 
 		gamemode.RegisterSpeakerRadio(this);
-		gamemode.StartSpeakerTicking();
 	}
 
-	//Authority (validated by the player controller): a set nobody has keyed takes the key of its first user,
-	//if their faction is military. Civilians, spectators and players without a faction leave it unkeyed.
-	//Picking up the handset and switching the speaker both count as using it.
+	//Civilians and spectators must not be able to take a side's set
+	//==========================================================================================================================================================================
+	protected string GetMilitaryFactionKey(IEntity user)
+	{
+		if (!user)
+			return "";
+
+		FactionAffiliationComponent factionComp = FactionAffiliationComponent.Cast(user.FindComponent(FactionAffiliationComponent));
+		if (!factionComp)
+			return "";
+
+		SCR_Faction faction = SCR_Faction.Cast(factionComp.GetAffiliatedFaction());
+		if (!faction || !faction.IsMilitary())
+			return "";
+		return factionComp.GetAffiliatedFactionKey();
+	}
+
+	//Without the copied radio's time deviation the new side's radios wouldn't hear the set
+	//==========================================================================================================================================================================
+	override void KeyFillFromCrew(IEntity character)
+	{
+		super.KeyFillFromCrew(character);
+		if (!m_bKeyFilling)
+			return;
+		m_bKeyFilling = false;
+		BumpAndNotify();
+	}
+
+	override protected CVON_RadioComponent FindCrewRadio(IEntity character)
+	{
+		CVON_RadioComponent source = super.FindCrewRadio(character);
+		m_bKeyFilling = true;
+		m_iTimeDeviation = 0;
+		if (source && !source.m_aChannels.IsEmpty())
+			m_iTimeDeviation = source.m_iTimeDeviation;
+		return source;
+	}
+
+	//Held back during a key fill so clients get one update, with the time deviation already set
+	override protected void BumpAndNotify()
+	{
+		if (!m_bKeyFilling)
+			super.BumpAndNotify();
+	}
+
+	//The first key sticks, so walking up to a set can't take it from its side
 	//==========================================================================================================================================================================
 	void KeyFillFromFirstUser(IEntity user)
 	{
-		if (m_sFactionKey != "" || !user)
-			return;
-
-		FactionAffiliationComponent factionComp = FactionAffiliationComponent.Cast(user.FindComponent(FactionAffiliationComponent));
-		if (!factionComp || factionComp.GetAffiliatedFactionKey() == "")
-			return;
-
-		SCR_Faction faction = SCR_Faction.Cast(factionComp.GetAffiliatedFaction());
-		if (faction && faction.IsMilitary())
+		if (m_sFactionKey == "" && GetMilitaryFactionKey(user) != "")
 			KeyFillFromCrew(user);
+	}
+
+	//Shared by the action's visibility and the server's recheck, so the two can't drift
+	//==========================================================================================================================================================================
+	bool CanRekey(IEntity user)
+	{
+		if (!m_bAllowRekey || !CanOperate(user))
+			return false;
+
+		string factionKey = GetMilitaryFactionKey(user);
+		return factionKey != "" && !SharesKey(factionKey);
+	}
+
+	//A switched-on speaker that stays silent reads as broken, so the player is told why
+	//==========================================================================================================================================================================
+	bool ShowNoKeyHint()
+	{
+		if (m_sFactionKey != "")
+			return false;
+
+		SCR_HintManagerComponent.ShowCustomHint("This set has no key yet. Pick up the handset to key it.", "Coalition VON", 4);
+		return true;
 	}
 
 	//Authority (validated by the player controller)
@@ -185,17 +259,6 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 	{
 		KeyFillFromFirstUser(holder);
 		super.GrabHandsetServer(holder);
-	}
-
-	//Authority (validated by the player controller): a speaker switched on also joins calls already under way
-	//==========================================================================================================================================================================
-	override void ToggleSpeakerServer()
-	{
-		super.ToggleSpeakerServer();
-
-		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
-		if (gamemode)
-			gamemode.StartSpeakerTicking();
 	}
 
 	//Authority (validated by the player controller): switched on with its speaker on, it joins calls already
@@ -207,7 +270,7 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 
 		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
 		if (gamemode)
-			gamemode.StartSpeakerTicking();
+			gamemode.RefreshStationSpeaker(this);
 	}
 
 	//A living player within reach metres of the set

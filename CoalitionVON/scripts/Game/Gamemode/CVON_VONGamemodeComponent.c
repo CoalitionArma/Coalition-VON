@@ -60,6 +60,12 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 
 	// Server: radios whose handset someone is holding, so the holder's radios can include it
 	ref array<CVON_RadioComponent> m_aHeldHandsets = {};
+	// Server: held stations by holder's player id, so no lookup grows with the number of stations
+	protected ref map<int, CVON_StationaryRadioComponent> m_mHeldStations = new map<int, CVON_StationaryRadioComponent>();
+	// A relay follows its target's current route even after the target changes speakers.
+	protected ref map<int, ref map<int, int>> m_mStationRoutes = new map<int, ref map<int, int>>();
+	// A skipped station add can leave an intercom entry alive across later route changes.
+	protected ref map<int, ref set<int>> m_mProtectedRemovals = new map<int, ref set<int>>();
 
 	//Manpacks (handset, speaker) need a radio backpack as well as a long-range radio; off: any carried long-range radio counts
 	[Attribute("1", desc: "Manpack radios (grab the handset, speaker) need a radio backpack worn as well as a long-range radio")]
@@ -232,11 +238,10 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 		super.OnPlayerDisconnected(playerId, cause, timeout);
 		if (Replication.IsServer())
 		{
-			//Talking on a station when they left: the receivers hear it cut off, as when the holder is killed
-			//(the station only notices the holder is gone on its next handset check)
-			if (IsServerSettingOn(SETTING_CUT_OFF) && GetCallStation(playerId))
-				CutOffLocalVONBroadcasts(playerId);
-			RemoveLocalVONBroadcasts(playerId);
+			if (GetCallStation(playerId))
+				EndStationCall(playerId, IsServerSettingOn(SETTING_CUT_OFF));
+			else
+				RemoveLocalVONBroadcasts(playerId);
 			RemoveFromFrequencyIndex(playerId);
 			StopRadioListeningFor(playerId);
 			if (m_AIHearing)
@@ -421,7 +426,8 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			return;
 		vector senderOrigin = sender.GetOrigin();
 		//The call's radio, for a station's handset and speaker (the codec doesn't carry it)
-		m_mCallRadios.Set(playerIdToAdd, radioId);
+		if (CVON_StationaryRadioComponent.Exists())
+			m_mCallRadios.Set(playerIdToAdd, radioId);
 		m_mActiveBroadcasts.Set(playerIdToAdd, VONContainer);
 		m_mActiveBroadcastRange.Set(playerIdToAdd, maxDist);
 
@@ -448,6 +454,7 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 
 				array<IEntity> radios = GetRadioEntities(player);
 
+				bool hearsOnStation = false;
 				bool radioOnTimeAndKeysMatch = false;
 				if (radios.Count() > 0)
 				{
@@ -468,17 +475,32 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 							if (VONContainer.m_sFactionKey != radioComp.m_sFactionKey)
 								continue;
 
-						radioOnTimeAndKeysMatch = true;
+						CVON_StationaryRadioComponent heldStation = CVON_StationaryRadioComponent.Cast(radioComp);
+						if (heldStation)
+							hearsOnStation = heldStation.CanOperate(player);
+						else
+							radioOnTimeAndKeysMatch = true;
 					}
 				}
 
-				if (!radioOnTimeAndKeysMatch)
+				if (!radioOnTimeAndKeysMatch && !hearsOnStation)
 					continue;
 
 				SCR_PlayerController receiverController = SCR_PlayerController.Cast(pm.GetPlayerController(playerId));
 				if (!receiverController)
 					continue;
-				receiverController.AddLocalVONBroadcast(VONContainer, playerIdToAdd, senderOrigin, maxDist);
+				//Heard on a station's handset alone: delivered as a station's, sparing an intercom or phone entry
+				if (!radioOnTimeAndKeysMatch)
+				{
+					SetStationRoute(playerIdToAdd, playerId, playerId);
+					ProtectStationRemoval(playerIdToAdd, playerId);
+					receiverController.AddStationVONBroadcast(VONContainer, playerIdToAdd, senderOrigin, maxDist);
+				}
+				else
+				{
+					ClearStationHeard(playerIdToAdd, playerId);
+					receiverController.AddLocalVONBroadcast(VONContainer, playerIdToAdd, senderOrigin, maxDist);
+				}
 				if (!receivers.Contains(playerId))
 					receivers.Insert(playerId);
 
@@ -613,14 +635,15 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 	//dropped radio) on the transmission's frequency hear it from that radio, unless they already have it on
 	//a radio of their own. Each player gets their nearest speaker (one voice per talker); a listener also
 	//near the sender hears whichever of the speaker and the sender's own voice is louder for them (worked
-	//out on their client, see SCR_VONController.WriteJSON). stationsOnly: only station speakers (SpeakerTick).
-	//onlyPlayerId: only that player (a station's handset put down, ReleaseStationHandset; a station speaker lost,
-	//DropLostStationSpeakerListeners). takeOverFrom: the speaker that player is silent at (TakeOverSilentListeners) or, if not a station,
-	//still hears (a station takes them from it TAKE_OVER_MARGIN inside its range and that much nearer); another one takes them only inside its own range.
+	//out on their client, see SCR_VONController.WriteJSON).
 	//==========================================================================================================================================================================
 	protected void BroadcastToSpeakers(CVON_VONContainer VONContainer, int senderId, RplId transmittingRadio, vector senderOrigin, float maxDist, array<int> receivers, bool encryption, bool stationsOnly = false, int onlyPlayerId = 0, CVON_RadioComponent takeOverFrom = null)
 	{
 		PlayerManager pm = GetGame().GetPlayerManager();
+
+		//Call older than the first station: its radio is unknown but is no station, so only stations are safe to pick
+		if (onlyPlayerId > 0 && transmittingRadio == RplId.Invalid())
+			stationsOnly = true;
 
 		m_aSpeakerPlayerIds.Clear();
 		if (onlyPlayerId > 0)
@@ -704,15 +727,31 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			if (!receiverController)
 				continue;
 
-			receiverController.AddLocalSpeakerBroadcast(VONContainer, senderId, senderOrigin, maxDist, speaker.GetRplId(), speaker.GetSpeakerRange());
+			//Only station paths pass onlyPlayerId; they and station speakers must spare an intercom or phone entry
+			bool stationSpeaker = !m_aStationSpeakers.IsEmpty() && CVON_StationaryRadioComponent.Cast(speaker) != null;
+			if (stationSpeaker || onlyPlayerId > 0)
+			{
+				if (stationSpeaker)
+					SetStationRoute(senderId, playerId, playerId);
+				else
+					ClearStationHeard(senderId, playerId);
+				ProtectStationRemoval(senderId, playerId);
+				receiverController.AddStationSpeakerBroadcast(VONContainer, senderId, senderOrigin, maxDist, speaker.GetRplId(), speaker.GetSpeakerRange(), stationSpeaker);
+			}
+			else
+			{
+				receiverController.AddLocalSpeakerBroadcast(VONContainer, senderId, senderOrigin, maxDist, speaker.GetRplId(), speaker.GetSpeakerRange());
+			}
+			// A listener who keeps an intercom entry stays a receiver and misses the rest of this station call if they leave intercom.
 			receivers.Insert(playerId);
 
-			//Kept for SpeakerTick; a non-station speaker's only once a station exists, for its take-over
-			map<int, ref map<int, CVON_RadioComponent>> kept = m_mOtherSpeakerListeners;
-			if (CVON_StationaryRadioComponent.Cast(speaker))
-				kept = m_mStationSpeakerListeners;
-			else if (!m_bStationSpeakerRegistered)
+			//Kept for SpeakerTick and its take-over, which only a station speaker needs
+			if (m_aStationSpeakers.IsEmpty())
 				continue;
+
+			map<int, ref map<int, CVON_RadioComponent>> kept = m_mOtherSpeakerListeners;
+			if (stationSpeaker)
+				kept = m_mStationSpeakerListeners;
 
 			map<int, CVON_RadioComponent> keptListeners = kept.Get(senderId);
 			if (!keptListeners)
@@ -733,7 +772,8 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 	//==========================================================================================================================================================================
 	static const int SPEAKER_TICK_MS = 500;	// ms between station speaker checks while a call is under way
 	protected bool m_bSpeakerTicking;
-	protected bool m_bStationSpeakerRegistered;	// a station is in m_aSpeakerRadios: until then a server has no station speaker to look for
+	protected ref set<CVON_RadioComponent> m_aPlayingStations = new set<CVON_RadioComponent>();
+	protected ref array<CVON_RadioComponent> m_aStationSpeakers = {};	// the stations in m_aSpeakerRadios, so a server without one never searches that list for them
 	// Per sender: who hears the call through which station speaker (BroadcastToSpeakers)
 	protected ref map<int, ref map<int, CVON_RadioComponent>> m_mStationSpeakerListeners = new map<int, ref map<int, CVON_RadioComponent>>();
 	// Per sender: who hears the call through which other speaker, kept only once a station exists (BroadcastToSpeakers)
@@ -769,25 +809,10 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 	//==========================================================================================================================================================================
 	void StartSpeakerTicking()
 	{
-		if (m_bSpeakerTicking || !HasStationSpeaker())
+		if (m_bSpeakerTicking || m_aPlayingStations.IsEmpty() || m_mBroadcastReceivers.IsEmpty())
 			return;
 		m_bSpeakerTicking = true;
 		GetGame().GetCallqueue().CallLater(SpeakerTick, SPEAKER_TICK_MS);
-	}
-
-	//A station's speaker is playing
-	//==========================================================================================================================================================================
-	protected bool HasStationSpeaker()
-	{
-		if (!m_bStationSpeakerRegistered)
-			return false;
-
-		foreach (CVON_RadioComponent speaker: m_aSpeakerRadios)
-		{
-			if (CVON_StationaryRadioComponent.Cast(speaker) && speaker.HasActiveSpeaker())
-				return true;
-		}
-		return false;
 	}
 
 	//Runs while transmissions are under way and a station's speaker plays or a station speaker listener is
@@ -796,7 +821,7 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 	protected void SpeakerTick()
 	{
 		SCR_BaseGameMode gamemode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
-		bool stationPlays = HasStationSpeaker();
+		bool stationPlays = !m_aPlayingStations.IsEmpty();
 		if (!gamemode || m_mBroadcastReceivers.IsEmpty() || (!stationPlays && m_mStationSpeakerListeners.IsEmpty()))
 		{
 			m_bSpeakerTicking = false;
@@ -842,7 +867,7 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			IEntity speakerEntity;
 			if (speaker)
 				speakerEntity = speaker.GetSpeakerEntity();
-			if (!player || !speakerEntity || !speaker.HasActiveSpeaker() || !speaker.Receives(container)
+			if (!player || !speakerEntity || !m_aPlayingStations.Contains(speaker) || !speaker.Receives(container)
 				|| vector.Distance(player.GetOrigin(), speakerEntity.GetOrigin()) > speaker.GetSpeakerRange() + SPEAKER_SEND_MARGIN)
 				lost.Insert(playerId);
 		}
@@ -856,6 +881,7 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			if (!receivers.Contains(playerId))
 				continue;
 
+			ClearStationHeard(senderId, playerId);
 			dropped.Insert(playerId);
 			receivers.RemoveItem(playerId);
 			BroadcastToSpeakers(container, senderId, GetCallRadio(senderId), senderOrigin, maxDist, receivers, encryption, false, playerId);
@@ -885,7 +911,11 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 					receivers.Insert(playerId);
 				SCR_PlayerController targetListener = SCR_PlayerController.Cast(pm.GetPlayerController(playerId));
 				if (targetListener)
-					targetListener.AddLocalVONBroadcast(container, senderId, senderOrigin, maxDist);
+				{
+					SetStationRoute(senderId, playerId, listenTarget);
+					ProtectStationRemoval(senderId, playerId);
+					targetListener.AddStationVONBroadcast(container, senderId, senderOrigin, maxDist);
+				}
 			}
 		}
 
@@ -896,7 +926,7 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 
 			SCR_PlayerController playerController = SCR_PlayerController.Cast(pm.GetPlayerController(playerId));
 			if (playerController)
-				playerController.RemoveLocalVONBroadcast(senderId);
+				RemoveReceiverBroadcast(playerController, senderId, playerId, true);
 		}
 
 		//None left for this call: the checks can stop once no station speaker plays
@@ -960,13 +990,53 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 	{
 		if (!m_aSpeakerRadios.Contains(radio))
 			m_aSpeakerRadios.Insert(radio);
-		if (CVON_StationaryRadioComponent.Cast(radio))
-			m_bStationSpeakerRegistered = true;
+		if (!CVON_StationaryRadioComponent.Cast(radio))
+			return;
+		if (!m_aStationSpeakers.Contains(radio))
+			m_aStationSpeakers.Insert(radio);
+		RefreshStationSpeaker(radio);
+	}
+
+	void RefreshStationSpeaker(CVON_RadioComponent radio)
+	{
+		if (m_aStationSpeakers.Contains(radio) && radio.HasActiveSpeaker())
+		{
+			m_aPlayingStations.Insert(radio);
+			StartSpeakerTicking();
+		}
+		else
+			m_aPlayingStations.RemoveItem(radio);
 	}
 
 	void UnregisterSpeakerRadio(CVON_RadioComponent radio)
 	{
 		m_aSpeakerRadios.RemoveItem(radio);
+		CVON_StationaryRadioComponent station = CVON_StationaryRadioComponent.Cast(radio);
+		if (station)
+			ForgetStationSpeaker(station);
+	}
+
+	//Called by a station's destructor, so removing any other radio never searches station collections
+	void ForgetStation(CVON_StationaryRadioComponent station)
+	{
+		ForgetStationHolder(station);
+		ForgetStationSpeaker(station);
+	}
+
+	protected void ForgetStationSpeaker(CVON_StationaryRadioComponent station)
+	{
+		m_aPlayingStations.RemoveItem(station);
+		m_aStationSpeakers.RemoveItem(station);
+		//Other speakers' listeners are only kept for a station to take over
+		if (m_aStationSpeakers.IsEmpty())
+			m_mOtherSpeakerListeners.Clear();
+	}
+
+	protected void ForgetStationHolder(CVON_StationaryRadioComponent station)
+	{
+		CVON_StationaryRadioComponent held;
+		if (m_mHeldStations.Find(station.m_iHolderPlayerId, held) && held == station)
+			m_mHeldStations.Remove(station.m_iHolderPlayerId);
 	}
 
 	void RegisterVehicleComms(CVON_VehicleRadioComponent comms)
@@ -989,14 +1059,25 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 		if (!held)
 		{
 			m_aHeldHandsets.RemoveItem(radio);
-			if (station && holder)
+			if (!station)
+				return;
+			ForgetStationHolder(station);
+			if (holder)
 				ReleaseStationHandset(station, holder);
 			return;
 		}
 		if (!m_aHeldHandsets.Contains(radio))
 			m_aHeldHandsets.Insert(radio);
-		if (station && holder)
-			JoinCallsUnderWay(GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(holder), station);
+		if (!station || !holder)
+			return;
+
+		int playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(holder);
+		if (playerId <= 0)
+			return;
+		ForgetStationHolder(station);
+		station.m_iHolderPlayerId = playerId;
+		m_mHeldStations.Set(playerId, station);
+		JoinCallsUnderWay(playerId, station);
 	}
 
 	//The holder let go of a station's handset. Their own call on it ends first, before the release reaches any
@@ -1025,12 +1106,7 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			alive = holderCharacter.GetCharacterController().GetLifeState() == ECharacterLifeState.ALIVE;
 
 		if (callerId > 0)
-		{
-			if (!alive && IsServerSettingOn(SETTING_CUT_OFF))
-				CutOffLocalVONBroadcasts(callerId);
-			else
-				RemoveLocalVONBroadcasts(callerId);
-		}
+			EndStationCall(callerId, !alive && IsServerSettingOn(SETTING_CUT_OFF));
 
 		if (holderId <= 0)
 			return;
@@ -1045,16 +1121,27 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			if (!receivers || !receivers.Contains(holderId))
 				continue;
 
-			//Left as it is: a call not on the station's net, one another of their radios has, or one the player
-			//they listen to hears
 			CVON_VONContainer container = m_mActiveBroadcasts.Get(senderId);
-			if (!station.Receives(container) || (gamemode && HasMatchingRadio(holder, container, gamemode.IsEncryptionEnabled()))
-				|| (listenTarget > 0 && receivers.Contains(listenTarget)))
+			if (!IsStationHeard(senderId, holderId))
 				continue;
+			map<int, CVON_RadioComponent> speakers = m_mStationSpeakerListeners.Get(senderId);
+			if (speakers && speakers.Contains(holderId))
+				continue;
+			if (gamemode && HasMatchingRadio(holder, container, gamemode.IsEncryptionEnabled()))
+			{
+				ClearStationHeard(senderId, holderId);
+				continue;
+			}
+			if (listenTarget > 0 && receivers.Contains(listenTarget))
+			{
+				SetStationRoute(senderId, holderId, listenTarget);
+				continue;
+			}
 
+			ClearStationHeard(senderId, holderId);
 			receivers.RemoveItem(holderId);
 			if (holderController)
-				holderController.RemoveLocalVONBroadcast(senderId);
+				RemoveReceiverBroadcast(holderController, senderId, holderId, true);
 
 			//Still near a speaker playing it: heard from that speaker from now on. A speaker entry can't
 			//replace one on a radio, so the radio entry goes first.
@@ -1072,7 +1159,8 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 	{
 		PlayerManager pm = GetGame().GetPlayerManager();
 		SCR_PlayerController playerController = SCR_PlayerController.Cast(pm.GetPlayerController(playerId));
-		if (!playerController)
+		//Pickup reach and cord length are set separately, so a pickup can start past the cord
+		if (!playerController || !radio.CanOperate(pm.GetPlayerControlledEntity(playerId)))
 			return;
 
 		foreach (int senderId, array<int> receivers: m_mBroadcastReceivers)
@@ -1087,7 +1175,9 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 
 			vector senderOrigin = sender.GetOrigin();
 			float maxDist = m_mActiveBroadcastRange.Get(senderId);
-			playerController.AddLocalVONBroadcast(container, senderId, senderOrigin, maxDist);
+			SetStationRoute(senderId, playerId, playerId);
+			ProtectStationRemoval(senderId, playerId);
+			playerController.AddStationVONBroadcast(container, senderId, senderOrigin, maxDist);
 			if (!receivers.Contains(playerId))
 				receivers.Insert(playerId);
 			ForwardToRadioListeners(playerId, container, senderId, senderOrigin, maxDist, receivers);
@@ -1100,6 +1190,80 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			if (otherListeners)
 				otherListeners.Remove(playerId);
 		}
+	}
+
+	//By player id, so a frequency update costs the same however many stations are held
+	CVON_StationaryRadioComponent GetHeldStation(int playerId)
+	{
+		CVON_StationaryRadioComponent station;
+		m_mHeldStations.Find(playerId, station);
+		return station;
+	}
+
+	protected void SetStationRoute(int senderId, int receiverId, int sourceId)
+	{
+		map<int, int> routes = m_mStationRoutes.Get(senderId);
+		if (!routes)
+		{
+			routes = new map<int, int>();
+			m_mStationRoutes.Set(senderId, routes);
+		}
+		routes.Set(receiverId, sourceId);
+	}
+
+	protected void ClearStationHeard(int senderId, int receiverId)
+	{
+		map<int, int> routes = m_mStationRoutes.Get(senderId);
+		if (!routes)
+			return;
+		routes.Remove(receiverId);
+		if (routes.IsEmpty())
+			m_mStationRoutes.Remove(senderId);
+	}
+
+	protected bool IsStationHeard(int senderId, int receiverId)
+	{
+		map<int, int> routes = m_mStationRoutes.Get(senderId);
+		if (!routes)
+			return false;
+		// Listening targets can form a cycle with no station at its end.
+		for (int i = 0; i < routes.Count(); i++)
+		{
+			int sourceId;
+			if (!routes.Find(receiverId, sourceId))
+				return false;
+			if (sourceId == receiverId)
+				return true;
+			receiverId = sourceId;
+		}
+		return false;
+	}
+
+	protected void ProtectStationRemoval(int senderId, int receiverId)
+	{
+		set<int> guarded = m_mProtectedRemovals.Get(senderId);
+		if (!guarded)
+		{
+			guarded = new set<int>();
+			m_mProtectedRemovals.Set(senderId, guarded);
+		}
+		guarded.Insert(receiverId);
+	}
+
+	protected void RemoveReceiverBroadcast(SCR_PlayerController pc, int senderId, int receiverId, bool stationLoss = false)
+	{
+		set<int> guarded = m_mProtectedRemovals.Get(senderId);
+		if (!stationLoss && (!guarded || !guarded.Contains(receiverId)))
+		{
+			pc.RemoveLocalVONBroadcast(senderId);
+			return;
+		}
+		pc.RemoveStationVONBroadcast(senderId);
+		if (!guarded)
+			return;
+		guarded.RemoveItem(receiverId);
+		if (guarded.IsEmpty())
+			m_mProtectedRemovals.Remove(senderId);
 	}
 
 	//The radio whose handset this character is holding, or null
@@ -1184,6 +1348,18 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 	}
 
 
+	protected int m_iEndingStationCall = -1;
+
+	protected void EndStationCall(int senderId, bool cutOff)
+	{
+		m_iEndingStationCall = senderId;
+		if (cutOff)
+			CutOffLocalVONBroadcasts(senderId);
+		else
+			RemoveLocalVONBroadcasts(senderId);
+		m_iEndingStationCall = -1;
+	}
+
 	//Same as above braodcasts only to the player that specifically needs to remove the broadcast
 	//==========================================================================================================================================================================
 	void RemoveLocalVONBroadcasts(int playerIdToRemove)
@@ -1191,9 +1367,21 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 		m_mActiveBroadcasts.Remove(playerIdToRemove);
 		m_mActiveBroadcastRange.Remove(playerIdToRemove);
 		m_mVoicePickupSent.Remove(playerIdToRemove); // receivers drop the pickup with the transmission
-		m_mCallRadios.Remove(playerIdToRemove);
-		m_mStationSpeakerListeners.Remove(playerIdToRemove); // only ever holds station speaker listeners
-		m_mOtherSpeakerListeners.Remove(playerIdToRemove);
+		//Empty without a station, so other calls end without touching them
+		if (!m_mCallRadios.IsEmpty())
+			m_mCallRadios.Remove(playerIdToRemove);
+		if (!m_mStationSpeakerListeners.IsEmpty())
+			m_mStationSpeakerListeners.Remove(playerIdToRemove); // hand-off state must not outlive the call
+		if (!m_mOtherSpeakerListeners.IsEmpty())
+			m_mOtherSpeakerListeners.Remove(playerIdToRemove);
+		if (!m_mStationRoutes.IsEmpty())
+			m_mStationRoutes.Remove(playerIdToRemove);
+		ref set<int> guarded;
+		if (!m_mProtectedRemovals.IsEmpty())
+		{
+			guarded = m_mProtectedRemovals.Get(playerIdToRemove);
+			m_mProtectedRemovals.Remove(playerIdToRemove);
+		}
 
 		array<int> receivers;
 		if (!m_mBroadcastReceivers.Find(playerIdToRemove, receivers) || !receivers)
@@ -1209,7 +1397,10 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			if (!pc)
 				continue;
 
-			pc.RemoveLocalVONBroadcast(playerIdToRemove);
+			if (playerIdToRemove == m_iEndingStationCall || (guarded && guarded.Contains(playerId)))
+				pc.RemoveStationVONBroadcast(playerIdToRemove);
+			else
+				pc.RemoveLocalVONBroadcast(playerIdToRemove);
 		}
 	}
 
@@ -1283,7 +1474,16 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			if (!container || !sender || !listenerController)
 				continue;
 
-			listenerController.AddLocalVONBroadcast(container, senderId, sender.GetOrigin(), m_mActiveBroadcastRange.Get(senderId));
+			if (IsStationHeard(senderId, targetId))
+			{
+				SetStationRoute(senderId, listenerId, targetId);
+				ProtectStationRemoval(senderId, listenerId);
+				listenerController.AddStationVONBroadcast(container, senderId, sender.GetOrigin(), m_mActiveBroadcastRange.Get(senderId));
+			}
+			else
+			{
+				listenerController.AddLocalVONBroadcast(container, senderId, sender.GetOrigin(), m_mActiveBroadcastRange.Get(senderId));
+			}
 			receivers.Insert(listenerId);
 		}
 	}
@@ -1316,12 +1516,30 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 
 			//Still on a radio of their own
 			CVON_VONContainer container = m_mActiveBroadcasts.Get(senderId);
-			if (container && gamemode && HasMatchingRadio(listener, container, gamemode.IsEncryptionEnabled()))
-				continue;
+			if (container && gamemode)
+			{
+				CVON_StationaryRadioComponent held = GetHeldStation(listenerId);
+				bool matches;
+				if (held)
+					matches = HasMatchingRadioExcept(listener, container, held);
+				else
+					matches = HasMatchingRadio(listener, container, gamemode.IsEncryptionEnabled());
+				if (matches)
+				{
+					ClearStationHeard(senderId, listenerId);
+					continue;
+				}
+				if (held && held.CanOperate(listener) && held.Receives(container))
+				{
+					SetStationRoute(senderId, listenerId, listenerId);
+					continue;
+				}
+			}
 
 			receivers.RemoveItem(listenerId);
 			if (listenerController)
-				listenerController.RemoveLocalVONBroadcast(senderId);
+				RemoveReceiverBroadcast(listenerController, senderId, listenerId);
+			ClearStationHeard(senderId, listenerId);
 		}
 	}
 
@@ -1361,9 +1579,34 @@ class CVON_VONGameModeComponent: SCR_BaseGameModeComponent
 			if (!listenerController)
 				continue;
 
-			listenerController.AddLocalVONBroadcast(VONContainer, senderId, senderOrigin, maxDist);
+			if (IsStationHeard(senderId, receiverId))
+			{
+				SetStationRoute(senderId, listenerId, receiverId);
+				ProtectStationRemoval(senderId, listenerId);
+				listenerController.AddStationVONBroadcast(VONContainer, senderId, senderOrigin, maxDist);
+			}
+			else
+			{
+				listenerController.AddLocalVONBroadcast(VONContainer, senderId, senderOrigin, maxDist);
+			}
 			receivers.Insert(listenerId);
 		}
+	}
+
+	protected bool HasMatchingRadioExcept(IEntity player, CVON_VONContainer container, CVON_StationaryRadioComponent held)
+	{
+		array<IEntity> radios = GetRadioEntities(player);
+		if (!radios)
+			return false;
+		foreach (IEntity radio: radios)
+		{
+			if (!radio || radio == held.GetOwner())
+				continue;
+			CVON_RadioComponent other = CVON_RadioComponent.Cast(radio.FindComponent(CVON_RadioComponent));
+			if (other && other.Receives(container))
+				return true;
+		}
+		return false;
 	}
 
 	//Does one of this player's radios receive the transmission (frequency, time deviation, key) - as AddLocalVONBroadcasts checks

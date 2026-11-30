@@ -287,7 +287,7 @@ class CVON_VehicleRadioComponent: CVON_RadioComponent
 	//Authority: tune to the starting frequency (GetStartingFrequency), adding it to the channel list if the
 	//list doesn't have it, else channel 1. Sets the channel and the frequency together so they always agree.
 	//==========================================================================================================================================================================
-	override protected void SelectStartingChannel(CVON_RadioComponent userRadio = null)
+	override protected void SelectStartingChannel()
 	{
 		if (m_aChannels.IsEmpty())
 			m_aChannels.Insert("55500");

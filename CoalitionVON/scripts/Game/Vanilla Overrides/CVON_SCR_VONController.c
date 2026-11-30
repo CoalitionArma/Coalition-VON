@@ -261,6 +261,10 @@ modded class SCR_VONController
 
 		m_PlayerController.ToggleVehicleSpeaker(radio.GetRplId());
 
+		CVON_StationaryRadioComponent station = CVON_StationaryRadioComponent.Cast(radio);
+		if (station && station.ShowNoKeyHint())
+			return;
+
 		string radioName = radio.m_sRadioName;
 		if (CVON_VehicleRadioComponent.Cast(radio))
 			radioName = "Vehicle radio";
@@ -1964,7 +1968,7 @@ modded class SCR_VONController
 		if (!speakerRadio)
 			return;
 		//A station's speaker switched off or retuned mid-call goes quiet (the server keeps it as a receiver)
-		if (CVON_StationaryRadioComponent.Cast(speakerRadio) && (!speakerRadio.HasActiveSpeaker() || !speakerRadio.Receives(container)))
+		if (container.m_StationSpeakerRplId == container.m_SpeakerRplId && (!speakerRadio.HasActiveSpeaker() || !speakerRadio.Receives(container)))
 			return;
 		IEntity speakerSource = speakerRadio.GetSpeakerEntity();
 		if (!speakerSource)

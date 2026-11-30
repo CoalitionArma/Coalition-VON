@@ -41,6 +41,24 @@ GenericEntity : "{34736979381CA219}Prefabs/Props/Military/Radios/RadioStation_AN
      }
      Duration 0.5
     }
+    CVON_StationChangeChannelAction "{37684F07414D5F00}" {
+     ParentContextList {
+      "CVON_Station"
+     }
+     UIInfo UIInfo "{3F53000BEFF6B800}" {
+      Name "Change Channel"
+     }
+     Duration 0.5
+    }
+    CVON_StationRekeyAction "{FDC587DD99AA0900}" {
+     ParentContextList {
+      "CVON_Station"
+     }
+     UIInfo UIInfo "{4A1BC4FA1B0C4D00}" {
+      Name "Fill With Your Key"
+     }
+     Duration 0.5
+    }
    }
   }
   RplComponent "{5624A88DC2D9928D}" {
