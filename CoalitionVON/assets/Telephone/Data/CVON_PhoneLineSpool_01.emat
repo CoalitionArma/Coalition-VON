@@ -1,0 +1,4 @@
+MatPBRBasic {
+ BCRMap "{A2EC28EE929D892F}assets/Telephone/Data/PhoneLineSpool_01_BCR.edds"
+ NMOMap "{F92C610E50EB68AE}assets/Telephone/Data/PhoneLineSpool_01_NMO.edds"
+}
