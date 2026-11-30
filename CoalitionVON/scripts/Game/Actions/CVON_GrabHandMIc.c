@@ -57,10 +57,17 @@ class CVON_GrabHandMic: SCR_ScriptedUserAction
 	override bool GetActionNameScript(out string outName)
 	{
 		CVON_RadioComponent radio = GetRadio();
+		if (CVON_StationaryRadioComponent.Cast(radio))
+		{
+			if (radio.IsHandsetHeldBy(SCR_PlayerController.GetLocalControlledEntity()))
+				outName = "#CVON-Action_StationReturnHandset";
+			else
+				outName = "#CVON-Action_StationPickUpHandset";
+			return true;
+		}
+
 		if (radio && radio.IsHandsetHeldBy(SCR_PlayerController.GetLocalControlledEntity()))
 			outName = "Return Handset";
-		else if (CVON_StationaryRadioComponent.Cast(radio))
-			outName = "Pick Up Handset";
 		else
 			outName = "Grab Handset";
 		return true;

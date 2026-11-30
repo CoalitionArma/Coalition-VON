@@ -28,7 +28,7 @@ GenericEntity : "{03B44EA7652D0D17}Prefabs/Props/Military/Radios/RadioStation_R1
       "CVON_Station"
      }
      UIInfo UIInfo "{21321B7AA33DE200}" {
-      Name "Pick Up Handset"
+      Name "#CVON-Action_StationPickUpHandset"
      }
      Duration 0.5
     }
@@ -37,7 +37,7 @@ GenericEntity : "{03B44EA7652D0D17}Prefabs/Props/Military/Radios/RadioStation_R1
       "CVON_Station"
      }
      UIInfo UIInfo "{57C43B8CFD9E3800}" {
-      Name "Turn Speaker On"
+      Name "#CVON-Action_StationSpeakerOn"
      }
      Duration 0.5
     }
@@ -46,7 +46,7 @@ GenericEntity : "{03B44EA7652D0D17}Prefabs/Props/Military/Radios/RadioStation_R1
       "CVON_Station"
      }
      UIInfo UIInfo "{3626A71FDAF86F00}" {
-      Name "Change Channel"
+      Name "#CVON-Action_StationChangeChannel"
      }
      Duration 0.5
     }
@@ -55,7 +55,7 @@ GenericEntity : "{03B44EA7652D0D17}Prefabs/Props/Military/Radios/RadioStation_R1
       "CVON_Station"
      }
      UIInfo UIInfo "{0883E9ED3D0FF400}" {
-      Name "Fill With Your Key"
+      Name "#CVON-Action_StationRekey"
      }
      Duration 0.5
     }

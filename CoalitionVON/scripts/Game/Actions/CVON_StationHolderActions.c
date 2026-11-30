@@ -22,7 +22,7 @@ class CVON_StationChangeChannelAction: SCR_ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Change Channel";
+		outName = "#CVON-Action_StationChangeChannel";
 		return true;
 	}
 
@@ -58,7 +58,7 @@ class CVON_StationRekeyAction: SCR_ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Fill With Your Key";
+		outName = "#CVON-Action_StationRekey";
 		return true;
 	}
 

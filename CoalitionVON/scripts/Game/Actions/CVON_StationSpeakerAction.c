@@ -28,9 +28,9 @@ class CVON_StationSpeakerAction: SCR_ScriptedUserAction
 	{
 		CVON_StationaryRadioComponent station = CVON_StationaryRadioComponent.FindStation(GetOwner());
 		if (station && station.IsSpeakerOn())
-			outName = "Turn Speaker Off";
+			outName = "#CVON-Action_StationSpeakerOff";
 		else
-			outName = "Turn Speaker On";
+			outName = "#CVON-Action_StationSpeakerOn";
 		return true;
 	}
 

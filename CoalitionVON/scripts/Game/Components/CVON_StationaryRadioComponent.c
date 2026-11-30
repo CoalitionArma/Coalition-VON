@@ -249,7 +249,7 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 		if (m_sFactionKey != "")
 			return false;
 
-		SCR_HintManagerComponent.ShowCustomHint("This set has no key yet. Pick up the handset to key it.", "Coalition VON", 4);
+		SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#CVON-Hint_StationNoKey"), "Coalition VON", 4);
 		return true;
 	}
 
