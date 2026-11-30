@@ -19,7 +19,7 @@ GenericEntity : "{6E9190BC2713551D}Prefabs/Compositions/Slotted/BuildableComposi
   }
  }
  {
-  GenericEntity : "{E8DAAD031375927E}Prefabs/Props/Military/Telephone/Telephone_Khaki.et" {
+  GenericEntity : "{2D127D524EE11F26}Prefabs/Props/Military/Telephone/FieldTelephone_01.et" {
    ID "FD148278CE4E59A5"
    components {
     Hierarchy "{3B6E1E3F72874C6F}" {

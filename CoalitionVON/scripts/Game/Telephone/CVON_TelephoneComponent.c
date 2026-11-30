@@ -228,6 +228,9 @@ class CVON_TelephoneComponent: ScriptComponent
 			transform[3] = m_vHandsetOffset;
 			m_Handset.SetLocalTransform(transform);
 			m_Handset.SetFlags(EntityFlags.VISIBLE, true);
+			//The telephone never moves, so nothing else tells the scene where the receiver now is: without
+			//this it is still culled as if it were where the hand last held it
+			m_Handset.Update();
 			return;
 		}
 
@@ -249,5 +252,6 @@ class CVON_TelephoneComponent: ScriptComponent
 		transform[3] = m_vHeldOffset;
 		m_Handset.SetLocalTransform(transform);
 		m_Handset.SetFlags(EntityFlags.VISIBLE, true);
+		m_Handset.Update();
 	}
 }

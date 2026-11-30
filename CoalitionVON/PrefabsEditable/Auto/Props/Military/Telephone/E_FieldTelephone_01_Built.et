@@ -17,7 +17,7 @@ GenericEntity : "{2D127D524EE11F26}Prefabs/Props/Military/Telephone/FieldTelepho
    m_aEntries {
     SCR_BasePreviewEntry "{4D24E56656E7AD0D}" {
      m_iParentID -1
-     m_Mesh "{07D19109DF91CCF8}assets/Telephone/FieldTelephone_01.xob"
+     m_Mesh "{4C62FC6016939BC3}assets/Telephone/Field_Telephone_WW2_Base.xob"
      m_Flags EDITABLE
      m_Shape MESH
      m_iPivotID ""
