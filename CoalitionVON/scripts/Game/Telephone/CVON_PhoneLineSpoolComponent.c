@@ -28,7 +28,7 @@ class CVON_PhoneLineSpoolComponent: SCR_GadgetComponent
 		if (!CVON_TelephoneNetworkComponent.GetInstance())
 			return;
 
-		SCR_HintManagerComponent.ShowCustomHint("Use a telephone to lay a line from it. Left click by the end of a dropped line to pick it up, or by a cut to repair it.", "Phone Line Spool", 8);
+		SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#CVON-Hint_SpoolUsage"), WidgetManager.Translate("#CVON-Item_PhoneLineSpool_Name"), 8);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -47,7 +47,7 @@ class CVON_PhoneLineSpoolComponent: SCR_GadgetComponent
 		int lineId, segment, request;
 		if (!network.FindLineWork(character.GetOrigin(), controller.GetPlayerId(), lineId, segment, request))
 		{
-			SCR_HintManagerComponent.ShowCustomHint("No dropped or cut phone line within reach.", "Phone Line Spool", 3);
+			SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#CVON-Hint_NoLineInReach"), WidgetManager.Translate("#CVON-Item_PhoneLineSpool_Name"), 3);
 			return;
 		}
 

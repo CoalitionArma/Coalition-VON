@@ -425,7 +425,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 
 			if (FindLineBetween(carried.m_PhoneA, phoneId))
 			{
-				Notify(playerId, "These two telephones already have a line between them.");
+				Notify(playerId, "#CVON-Hint_AlreadyLinked");
 				return;
 			}
 
@@ -435,19 +435,19 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			SendLineState(carried);
 			RecomputeCircuits();
 			UseUpSpool(user);
-			Notify(playerId, "Phone line connected.");
+			Notify(playerId, "#CVON-Hint_LineConnected");
 			return;
 		}
 
 		if (m_aLines.Count() >= MAX_LINES)
 		{
-			Notify(playerId, "There are too many phone lines already.");
+			Notify(playerId, "#CVON-Hint_TooManyLines");
 			return;
 		}
 
 		if (!HoldsSpool(user))
 		{
-			Notify(playerId, "Hold a phone line spool in your hand to lay a line.");
+			Notify(playerId, "#CVON-Hint_HoldSpoolToLay");
 			return;
 		}
 
@@ -462,7 +462,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		Rpc(RpcDo_LineCreate, line.m_iId, line.m_PhoneA, line.m_aNodes[0], line.m_iCarrierId, line.m_iRemaining);
 		OnLineChanged(line);
 		StartTick();
-		Notify(playerId, string.Format("Laying phone line: %1 m of wire. Keep the spool in your hand, walk to another telephone and connect it.", line.m_iRemaining));
+		Notify(playerId, "#CVON-Hint_LayingStart", line.m_iRemaining);
 	}
 
 	void HandleLineRequest(int playerId, IEntity user, int lineId, int segment, int request)
@@ -490,14 +490,14 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			line.m_iCutSegment = segment;
 			SendLineState(line);
 			RecomputeCircuits();
-			Notify(playerId, "Phone line cut.");
+			Notify(playerId, "#CVON-Hint_LineCut");
 			return;
 		}
 
 		//The rest is wire work: it needs the spool in hand
 		if (!HoldsSpool(user))
 		{
-			Notify(playerId, "Hold a phone line spool in your hand.");
+			Notify(playerId, "#CVON-Hint_HoldSpool");
 			return;
 		}
 
@@ -524,7 +524,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			line.m_iCarrierId = playerId;
 			SendLineState(line);
 			StartTick();
-			Notify(playerId, string.Format("Laying phone line: %1 m of wire left.", line.m_iRemaining));
+			Notify(playerId, "#CVON-Hint_LayingLeft", line.m_iRemaining);
 		}
 	}
 
@@ -546,11 +546,12 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		return controller && controller.GetLifeState() == ECharacterLifeState.ALIVE;
 	}
 
-	protected void Notify(int playerId, string text)
+	//text: a string table id; param fills its %1
+	protected void Notify(int playerId, string text, int param = 0)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
 		if (controller)
-			controller.CVON_PhoneHint(text);
+			controller.CVON_PhoneHint(text, param);
 	}
 
 	//Spools
@@ -786,7 +787,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		if (!HoldsSpool(carrier))
 		{
 			DropEnd(line);
-			Notify(carrierId, "You put the spool away: the end of the phone line is on the ground. Pick it up with a spool in your hand to carry on.");
+			Notify(carrierId, "#CVON-Hint_SpoolPutAway");
 			return;
 		}
 
@@ -807,7 +808,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 
 		UseUpSpool(carrier);
 		DropEnd(line);
-		Notify(carrierId, "The spool is empty. Pick up the end of the line with another spool in your hand to carry on.");
+		Notify(carrierId, "#CVON-Hint_SpoolEmpty");
 	}
 
 	//Where the wire meets the ground under its carrier (from a vehicle seat: the ground below)
@@ -1203,19 +1204,19 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		m_iLastLocalCircuit = circuit;
 		if (circuit == -1)
 		{
-			SCR_HintManagerComponent.ShowCustomHint("Receiver hung up", "Coalition VON", 2);
+			SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#CVON-Hint_ReceiverHungUp"), "Coalition VON", 2);
 			return;
 		}
 
 		if (circuit == 0)
 		{
 			if (previous > 0)
-				SCR_HintManagerComponent.ShowCustomHint("Telephone: the line has gone dead", "Coalition VON", 4);
+				SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#CVON-Hint_LineDead"), "Coalition VON", 4);
 			else
-				SCR_HintManagerComponent.ShowCustomHint("Telephone: no line connected", "Coalition VON", 4);
+				SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#CVON-Hint_NoLine"), "Coalition VON", 4);
 			return;
 		}
 
-		SCR_HintManagerComponent.ShowCustomHint("Telephone: you're on the line", "Coalition VON", 4);
+		SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#CVON-Hint_OnTheLine"), "Coalition VON", 4);
 	}
 }

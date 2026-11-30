@@ -29,7 +29,7 @@ GenericEntity {
       "default"
      }
      UIInfo UIInfo "{EB2376706C91EEB9}" {
-      Name "Cut Phone Line"
+      Name "#CVON-Action_CutLine"
      }
      Duration 2
     }

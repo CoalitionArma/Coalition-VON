@@ -58,9 +58,9 @@ class CVON_TelephoneHandsetAction: CVON_TelephoneActionBase
 	{
 		CVON_TelephoneComponent phone = GetPhone();
 		if (phone && phone.m_iHolderId != 0 && phone.m_iHolderId == SCR_PlayerController.GetLocalPlayerId())
-			outName = "Hang Up Receiver";
+			outName = "#CVON-Action_HangUpReceiver";
 		else
-			outName = "Pick Up Receiver";
+			outName = "#CVON-Action_PickUpReceiver";
 		return true;
 	}
 }
@@ -107,14 +107,14 @@ class CVON_TelephoneLineAction: CVON_TelephoneActionBase
 		}
 
 		if (!m_bHasSpool)
-			SetCannotPerformReason("Hold a phone line spool in your hand");
+			SetCannotPerformReason("#CVON-Reason_HoldSpool");
 		return m_bHasSpool;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Lay Phone Line From Here";
+		outName = "#CVON-Action_LayLine";
 
 		CVON_TelephoneNetworkComponent network = CVON_TelephoneNetworkComponent.GetInstance();
 		CVON_TelephoneComponent phone = GetPhone();
@@ -126,9 +126,9 @@ class CVON_TelephoneLineAction: CVON_TelephoneActionBase
 			return true;
 
 		if (carried.m_PhoneA == phone.GetRplId())
-			outName = "Reel Phone Line Back In";
+			outName = "#CVON-Action_ReelIn";
 		else
-			outName = "Connect Phone Line";
+			outName = "#CVON-Action_ConnectLine";
 		return true;
 	}
 }
@@ -156,7 +156,7 @@ class CVON_TelephoneDisconnectAction: CVON_TelephoneActionBase
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Disconnect Phone Lines";
+		outName = "#CVON-Action_DisconnectLines";
 		return true;
 	}
 }
@@ -248,11 +248,11 @@ class CVON_PhoneLineSegmentAction: SCR_ScriptedUserAction
 		int lineId, segment;
 		int request = GetRequest(SCR_PlayerController.GetLocalControlledEntity(), lineId, segment);
 		if (request == CVON_EPhoneLineRequest.PICK_UP_END)
-			outName = "Pick Up Phone Line";
+			outName = "#CVON-Action_PickUpLine";
 		else if (request == CVON_EPhoneLineRequest.REPAIR)
-			outName = "Repair Phone Line";
+			outName = "#CVON-Action_RepairLine";
 		else
-			outName = "Cut Phone Line";
+			outName = "#CVON-Action_CutLine";
 		return true;
 	}
 

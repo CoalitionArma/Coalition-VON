@@ -20,7 +20,7 @@ GenericEntity : "{172585DCA4F947FE}Prefabs/Props/Furniture/PhoneTable_01_khaki.e
       "default"
      }
      UIInfo UIInfo "{5C77B17D366F1F3D}" {
-      Name "Pick Up Receiver"
+      Name "#CVON-Action_PickUpReceiver"
      }
      Duration 0.5
     }
@@ -29,7 +29,7 @@ GenericEntity : "{172585DCA4F947FE}Prefabs/Props/Furniture/PhoneTable_01_khaki.e
       "default"
      }
      UIInfo UIInfo "{BFA3618B7D30F2BE}" {
-      Name "Lay Phone Line From Here"
+      Name "#CVON-Action_LayLine"
      }
      Duration 1.5
     }
@@ -38,7 +38,7 @@ GenericEntity : "{172585DCA4F947FE}Prefabs/Props/Furniture/PhoneTable_01_khaki.e
       "default"
      }
      UIInfo UIInfo "{B241880F52AC9743}" {
-      Name "Disconnect Phone Lines"
+      Name "#CVON-Action_DisconnectLines"
      }
      Duration 4
     }

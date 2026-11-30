@@ -42,16 +42,17 @@ modded class SCR_PlayerController
 			network.HandleLineRequest(GetPlayerId(), user, lineId, segment, request);
 	}
 
-	//Server: tell this player something about their telephone or line
+	//Server: tell this player something about their telephone or line. The text is a string table id
+	//("#CVON-Hint_..."), put into the player's own language on their machine; param fills its %1.
 	//==========================================================================================================================================================================
-	void CVON_PhoneHint(string text)
+	void CVON_PhoneHint(string text, int param = 0)
 	{
-		Rpc(RpcDo_CVON_PhoneHint, text);
+		Rpc(RpcDo_CVON_PhoneHint, text, param);
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	void RpcDo_CVON_PhoneHint(string text)
+	void RpcDo_CVON_PhoneHint(string text, int param)
 	{
-		SCR_HintManagerComponent.ShowCustomHint(text, "Coalition VON", 5);
+		SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate(text, param), "Coalition VON", 5);
 	}
 }

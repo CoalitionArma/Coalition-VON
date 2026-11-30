@@ -24,7 +24,7 @@ GenericEntity {
       "default"
      }
      UIInfo UIInfo "{DF0924B913F7B69E}" {
-      Name "Pick Up Receiver"
+      Name "#CVON-Action_PickUpReceiver"
      }
      Duration 0.5
     }
@@ -33,7 +33,7 @@ GenericEntity {
       "default"
      }
      UIInfo UIInfo "{B79CDF344DA4FA65}" {
-      Name "Lay Phone Line From Here"
+      Name "#CVON-Action_LayLine"
      }
      Duration 1.5
     }
@@ -42,7 +42,7 @@ GenericEntity {
       "default"
      }
      UIInfo UIInfo "{B829DA1499926993}" {
-      Name "Disconnect Phone Lines"
+      Name "#CVON-Action_DisconnectLines"
      }
      Duration 4
     }
