@@ -39,6 +39,14 @@ class CVON_TelephoneComponent: ScriptComponent
 	[RplProp(onRplName: "OnHolderChanged")]
 	int m_iHolderId;
 
+	//Server: joined to its pre-wired network by a generated phone line, rather than without one
+	bool m_bPrewiredByLine;
+	//Server: a player ripped its lines out. None is generated again until a Game Master moves it or
+	//gives it another network number.
+	bool m_bLinesRippedOut;
+	//Server: where its lines attached when they were last generated
+	vector m_vWiredAt;
+
 	//This machine's receiver on the cradle
 	protected IEntity m_Handset;
 	protected bool m_bRegistered;
@@ -87,12 +95,13 @@ class CVON_TelephoneComponent: ScriptComponent
 		if (m_iPrewiredNetwork == network)
 			return;
 
+		int previous = m_iPrewiredNetwork;
 		m_iPrewiredNetwork = network;
 		Replication.BumpMe();
 
 		CVON_TelephoneNetworkComponent phoneNetwork = CVON_TelephoneNetworkComponent.GetInstance();
 		if (phoneNetwork)
-			phoneNetwork.RecomputeCircuits();
+			phoneNetwork.OnPrewiredNetworkChanged(this, previous);
 	}
 
 	//Every machine
