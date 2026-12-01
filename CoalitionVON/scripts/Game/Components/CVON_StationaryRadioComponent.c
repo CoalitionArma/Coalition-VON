@@ -143,7 +143,6 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 
 		m_iCurrentChannel = index + 1;
 		m_sFrequency = m_aChannels.Get(index);
-		UseSharedFrequencyKey();
 	}
 
 	//Authority, after a key fill from a user's radio: its net, and the key that radio uses on it. Copied
@@ -153,7 +152,6 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 	override protected void SelectStartingChannel(CVON_RadioComponent userRadio = null)
 	{
 		super.SelectStartingChannel(userRadio);
-		UseSharedFrequencyKey();
 
 		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
 		if (!gamemode)
@@ -161,40 +159,6 @@ class CVON_StationaryRadioComponent: CVON_RadioComponent
 
 		gamemode.RegisterSpeakerRadio(this);
 		gamemode.StartSpeakerTicking();
-	}
-
-	//Authority: the base retune folds the key for a shared frequency from the carrier's faction, and the set
-	//has none, so it folds it here from the key it was filled with
-	//==========================================================================================================================================================================
-	override void UpdateFrequncyServer(string freq, int input = -1, bool updateSettings = true)
-	{
-		super.UpdateFrequncyServer(freq, input, updateSettings);
-		UseSharedFrequencyKey();
-		BumpAndNotify();
-	}
-
-	//Authority: on a frequency shared between factions (CVON_VONGameModeComponent.m_aSharedFrequencies) that
-	//lists the set's faction, the shared key ("US|BLUFOR|") a carried radio of that faction gets; otherwise
-	//the set's own key
-	//==========================================================================================================================================================================
-	protected void UseSharedFrequencyKey()
-	{
-		m_sFactionKey = m_sOriginalFactionKey;
-		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
-		if (!gamemode || !gamemode.m_aSharedFrequencies || m_sOriginalFactionKey == "")
-			return;
-
-		foreach (CVON_SharedFrequencyObject sharedFreq: gamemode.m_aSharedFrequencies)
-		{
-			if (!sharedFreq || sharedFreq.m_sSharedFrequency != m_sFrequency || !sharedFreq.m_aFactionIds || !sharedFreq.m_aFactionIds.Contains(m_sOriginalFactionKey))
-				continue;
-
-			m_sFactionKey = "";
-			foreach (string factionKey: sharedFreq.m_aFactionIds)
-			{
-				m_sFactionKey += factionKey + "|";
-			}
-		}
 	}
 
 	//Authority (validated by the player controller): a set nobody has keyed takes the key of its first user,

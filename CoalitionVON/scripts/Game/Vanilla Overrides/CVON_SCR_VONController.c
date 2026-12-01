@@ -1113,6 +1113,12 @@ modded class SCR_VONController
 		m_IntercomVehicle = CVON_VehicleComms.GetIntercomVehicle(m_Player);
 		RefreshVehicleComms();
 
+		// Telephones: the circuit our receiver is on (0: we hold none, or it has no line)
+		CVON_TelephoneNetworkComponent phoneNetwork = CVON_TelephoneNetworkComponent.GetInstance();
+		m_iPhoneCircuit = 0;
+		if (phoneNetwork)
+			m_iPhoneCircuit = phoneNetwork.GetPlayerCircuit(m_PlayerController.GetPlayerId());
+
 		//When a player disconnects, they are no longer in the players array, so it just leaves an empty container.
 		//This removes that container as when they reconnect they will no longer be heard.
 		//Removals are applied after the loop: removing from a map while iterating it skips entries.
@@ -1173,6 +1179,39 @@ modded class SCR_VONController
 				}
 				existing.m_bIsSpectator = true;
 				existing.m_bOnIntercom = false;
+				continue;
+			}
+
+			//Holding a receiver on our telephone circuit: heard like a vehicle intercom at any distance,
+			//even when their character is too far away to be streamed in. When either of us hangs up the
+			//entry falls through to the checks below, which drop it unless they're in earshot.
+			if (m_iPhoneCircuit != 0 && phoneNetwork.GetPlayerCircuit(playerId) == m_iPhoneCircuit)
+			{
+				if (!existing)
+				{
+					existing = new CVON_VONContainer();
+					existing.m_eVonType = CVON_EVONType.DIRECT;
+					existing.m_iVolume = m_VONGameModeComponent.GetPlayerVolume(playerId);
+					existing.m_iClientId = m_PlayerController.GetPlayersTeamspeakClientId(playerId);
+					existing.m_iPlayerId = playerId;
+					if (player)
+					{
+						RplComponent phoneRpl = RplComponent.Cast(player.FindComponent(RplComponent));
+						if (phoneRpl)
+							existing.m_SenderRplId = phoneRpl.Id();
+					}
+					m_PlayerController.m_aLocalEntries.Insert(playerId, existing);
+				}
+				//On the line now: their voice stops coming through someone else's radio
+				if (existing.m_bPickup)
+				{
+					existing.m_bPickup = false;
+					existing.m_eVonType = CVON_EVONType.DIRECT;
+					existing.m_sFrequency = "";
+					existing.m_fCachedLeft = -999; // write it fresh
+				}
+				existing.m_bOnIntercom = true;
+				existing.m_bIsSpectator = false;
 				continue;
 			}
 
@@ -1284,6 +1323,8 @@ modded class SCR_VONController
 	//==========================================================================================================================================================================
 	// The vehicle whose intercom we're on (null on foot, or in a seat without one)
 	IEntity m_IntercomVehicle;
+	// The telephone circuit our receiver is on (CVON_TelephoneNetworkComponent), 0 for none
+	int m_iPhoneCircuit;
 	// Last vehicle we were told about, so the hint shows once per vehicle
 	IEntity m_LastCommsVehicle;
 	// On a vehicle's intercom through its infantry phone (on foot) when last told

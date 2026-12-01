@@ -5,4 +5,79 @@ GameProject {
  Dependencies {
   "58D0FB3206B6F859"
  }
+ Configurations {
+  GameProjectConfig PC {
+   WidgetManagerSettings WidgetManagerSettings "{AC4BE58770485E02}" {
+    StringTables {
+     StringTableDefinition "{D22B8738C291034A}" {
+      StringTableSource "{BD227EAC1A9A9322}Language/CVON_localization.st"
+      Languages {
+       LanguageDefinition "{71092E2470B57170}" {
+        Code "cs_cz"
+        StringTableRuntime "{CB708B506D21463D}Language/CVON_localization.cs_cz.conf"
+       }
+       LanguageDefinition "{BF5A0FADDA8280F5}" {
+        Code "de_de"
+        StringTableRuntime "{F1E41A7BD99B5449}Language/CVON_localization.de_de.conf"
+       }
+       LanguageDefinition "{DC87C39B6649CEDB}" {
+        Code "en_us"
+        StringTableRuntime "{FE934CDE306B33C7}Language/CVON_localization.en_us.conf"
+       }
+       LanguageDefinition "{43AEF56A2C9357DD}" {
+        Code "es_es"
+        StringTableRuntime "{1F6A3C55186512D5}Language/CVON_localization.es_es.conf"
+       }
+       LanguageDefinition "{B562DB529CA8ABE3}" {
+        Code "fr_fr"
+        StringTableRuntime "{4216F4E6C21FCCA6}Language/CVON_localization.fr_fr.conf"
+       }
+       LanguageDefinition "{1EEDBFDCB6495DB1}" {
+        Code "it_it"
+        StringTableRuntime "{9B67D70F17B3FB3A}Language/CVON_localization.it_it.conf"
+       }
+       LanguageDefinition "{F9FC6F476A432EFE}" {
+        Code "ja_jp"
+        StringTableRuntime "{A23CFAF7738F999E}Language/CVON_localization.ja_jp.conf"
+       }
+       LanguageDefinition "{2D270DF49AC62EF2}" {
+        Code "ko_kr"
+        StringTableRuntime "{35C026A12A036638}Language/CVON_localization.ko_kr.conf"
+       }
+       LanguageDefinition "{D7F1B9C7F3927E5F}" {
+        Code "pl_pl"
+        StringTableRuntime "{5A947FE633AF2094}Language/CVON_localization.pl_pl.conf"
+       }
+       LanguageDefinition "{DBDBAFD3721DD2DB}" {
+        Code "pt_br"
+        StringTableRuntime "{FFF9E80A7C51A592}Language/CVON_localization.pt_br.conf"
+       }
+       LanguageDefinition "{3C28EDA8E18FA94F}" {
+        Code "ru_ru"
+        StringTableRuntime "{B16A689C321D1F16}Language/CVON_localization.ru_ru.conf"
+       }
+       LanguageDefinition "{BF103DEB0F75B629}" {
+        Code "uk_ua"
+        StringTableRuntime "{6303EA9EFA809CC4}Language/CVON_localization.uk_ua.conf"
+       }
+       LanguageDefinition "{672E540732BA7B00}" {
+        Code "zh_cn"
+        StringTableRuntime "{03875675CB8E1E30}Language/CVON_localization.zh_cn.conf"
+       }
+      }
+     }
+    }
+   }
+  }
+  GameProjectConfig XBOX_ONE {
+  }
+  GameProjectConfig XBOX_SERIES {
+  }
+  GameProjectConfig PS4 {
+  }
+  GameProjectConfig PS5 {
+  }
+  GameProjectConfig HEADLESS {
+  }
+ }
 }

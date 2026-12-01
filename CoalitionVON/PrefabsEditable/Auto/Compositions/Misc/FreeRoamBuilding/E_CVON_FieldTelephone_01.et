@@ -1,0 +1,45 @@
+GenericEntity : "{A1A8079B8B554393}Prefabs/Compositions/Misc/FreeRoamBuilding/CVON_FieldTelephone_01.et" {
+ ID "5282DCB5DFC8538F"
+ components {
+  SCR_EditableEntityComponent "{B51E14A8684A019F}" : "{8B8F72167C615EAA}Prefabs/Editor/Components/Compositions_SCR_EditableEntityComponent.ct" {
+   m_UIInfo SCR_EditableEntityUIInfo "{5298E609432D192D}" {
+    Name "#CVON-EditableEntity_FieldTelephone_Name"
+    m_Image "{6B1D4E8F2A9C7035}UI/Textures/EditorPreviews/Auto/Props/Military/Telephone/E_FieldTelephone_01.edds"
+    m_aAuthoredLabels {
+     THEME_MILITARY FACTION_US FACTION_USSR FACTION_FIA
+    }
+    m_aAutoLabels {
+     ENTITYTYPE_OBJECT SIZE_S
+    }
+    m_EntityBudgetCost {
+     SCR_EntityBudgetValue "{F1C4A0C7C79CD89C}" {
+      m_BudgetType CAMPAIGN
+      m_Value 10
+     }
+    }
+    m_EntityChildrenBudgetCost {
+     SCR_EntityBudgetValue "{41BF0E7CFA108109}" {
+      m_BudgetType PROPS
+      m_Value 1
+     }
+    }
+   }
+  }
+  SCR_EditorLinkComponent "{99746458E2474EBD}" {
+   m_aEntries {
+    SCR_EditorLinkEntry "{B9685B2631D5AD04}" {
+     m_Prefab "{5B8E861854523F98}PrefabsEditable/Auto/Props/Military/Telephone/E_FieldTelephone_01_Built.et"
+     m_vPosition 0.45 0 0
+     m_vAngles 0 0 0
+     m_fScale 1
+    }
+   }
+  }
+ }
+ {
+  GenericEntity {
+   ID "FD148278CE4E59A5"
+   Flags 0x100000 0x403
+  }
+ }
+}

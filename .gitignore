@@ -11,3 +11,8 @@ Release/
 resourceDatabase.rdb
 CoalitionVON\resourceDatabase.rdb
 CoalitionVON/UserMaps.desc
+tools/make_telephone_models.py
+tools/make_string_table.py
+tools/make_edds.py
+tools/import_field_telephone_ww2.py
+tools/__pycache__/make_edds.cpython-313.pyc

@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{9B63903BD5B1B6DF}PrefabsEditable/Auto/Props/Military/Telephone/E_Telephone_Khaki.et"
+ Configurations {
+  EntityTemplateResourceClass PC {
+  }
+  EntityTemplateResourceClass XBOX_ONE : PC {
+  }
+  EntityTemplateResourceClass XBOX_SERIES : PC {
+  }
+  EntityTemplateResourceClass PS4 : PC {
+  }
+  EntityTemplateResourceClass PS5 : PC {
+  }
+  EntityTemplateResourceClass HEADLESS : PC {
+  }
+ }
+}

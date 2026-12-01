@@ -1,0 +1,10 @@
+GenericEntity {
+ ID "9447435A67AE334F"
+ components {
+  MeshObject "{A8AEAD7FEA48D495}" {
+   Object "{3D0536064314403C}assets/Telephone/Field_Telephone_WW2_Handset.xob"
+  }
+  Hierarchy "{DD237341E312469C}" {
+  }
+ }
+}

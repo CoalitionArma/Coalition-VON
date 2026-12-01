@@ -1,0 +1,13 @@
+GenericEntity : "{5B8E861854523F98}PrefabsEditable/Auto/Props/Military/Telephone/E_FieldTelephone_01_Built.et" {
+ ID "23AE3A41BA409609"
+ components {
+  CVON_TelephoneComponent "{4124301481340EFD}" {
+   m_iPrewiredNetwork 1
+  }
+  SCR_EditableEntityComponent "{59D7BB52FB723475}" {
+   m_UIInfo SCR_EditableEntityUIInfo "{5298E609432D192D}" {
+    Name "#CVON-EditableEntity_FieldTelephone_Prewired_Name"
+   }
+  }
+ }
+}

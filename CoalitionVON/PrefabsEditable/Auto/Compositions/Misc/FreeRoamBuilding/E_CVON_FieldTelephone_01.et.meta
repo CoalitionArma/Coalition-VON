@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{999760A6870A55A1}PrefabsEditable/Auto/Compositions/Misc/FreeRoamBuilding/E_CVON_FieldTelephone_01.et"
+ Configurations {
+  EntityTemplateResourceClass PC {
+  }
+  EntityTemplateResourceClass XBOX_ONE : PC {
+  }
+  EntityTemplateResourceClass XBOX_SERIES : PC {
+  }
+  EntityTemplateResourceClass PS4 : PC {
+  }
+  EntityTemplateResourceClass PS5 : PC {
+  }
+  EntityTemplateResourceClass HEADLESS : PC {
+  }
+ }
+}

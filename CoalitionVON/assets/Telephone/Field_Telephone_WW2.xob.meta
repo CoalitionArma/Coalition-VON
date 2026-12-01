@@ -1,0 +1,39 @@
+MetaFileClass {
+ Name "{6316EFDCEE2B336B}assets/Telephone/Field_Telephone_WW2.xob"
+ Configurations {
+  FBXResourceClass PC {
+   MaterialAssigns {
+    MaterialAssignClass "{F97F18D989A4ECCA}" {
+     SourceMaterial "Field_Telephone_WW2"
+     AssignedMaterial "{917D6D7F83844FC4}assets/Telephone/Data/Field_Telephone_WW2.emat"
+    }
+   }
+   MeshParams {
+    MeshParam Field_Telephone_WW2 {
+    }
+   }
+   GeometryParams {
+    GeometryParam UBX_Field_Telephone_WW2 {
+     SurfaceProperties {
+      "{CE9253778DD8FBDE}Common/Materials/Game/metal.gamemat"
+     }
+    }
+   }
+   Common TXOCommonClass "{84583A58208B62AB}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.0"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+  }
+  FBXResourceClass PS4 : PC {
+  }
+  FBXResourceClass PS5 : PC {
+  }
+  FBXResourceClass HEADLESS : PC {
+  }
+ }
+}
