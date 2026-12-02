@@ -368,7 +368,7 @@ class CVON_RadioComponent: ScriptComponent
 
 		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
 		if (gamemode)
-			gamemode.SetHandsetHeld(this, true);
+			gamemode.SetHandsetHeld(this, true, holder);
 		BumpAndNotifyHandset();
 	}
 
@@ -377,11 +377,24 @@ class CVON_RadioComponent: ScriptComponent
 		if (m_HandMicHolder == RplId.Invalid())
 			return;
 
+		//Read before it's cleared: the gamemode ends what the holder had on this radio
+		IEntity holder = GetHandsetHolder();
 		m_HandMicHolder = RplId.Invalid();
 		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
 		if (gamemode)
-			gamemode.SetHandsetHeld(this, false);
+			gamemode.SetHandsetHeld(this, false, holder);
 		BumpAndNotifyHandset();
+	}
+
+	//Would this radio receive the transmission: its frequency, time deviation and, with encryption on, its key
+	//==========================================================================================================================================================================
+	bool Receives(CVON_VONContainer VONContainer)
+	{
+		if (!VONContainer || VONContainer.m_sFrequency != m_sFrequency || VONContainer.m_iTimeDeviation != m_iTimeDeviation)
+			return false;
+
+		SCR_BaseGameMode gamemode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
+		return !gamemode || !gamemode.IsEncryptionEnabled() || VONContainer.m_sFactionKey == m_sFactionKey;
 	}
 
 	protected void BumpAndNotifyHandset()
@@ -566,7 +579,11 @@ class CVON_RadioComponent: ScriptComponent
 			foreach (CVON_GroupFrequencyContainer groupContainer: gamemode.m_FreqConfig.m_aPresetGroupFrequencyContainers)
 				AddGroupFrequencies(groupContainer, SRFrequencies, LRFrequencies);
 
-			SCR_Faction faction = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey(factionKey));
+			//A radio can initialise with no faction manager, and the preset frequencies still apply
+			FactionManager factionManager = GetGame().GetFactionManager();
+			SCR_Faction faction;
+			if (factionManager)
+				faction = SCR_Faction.Cast(factionManager.GetFactionByKey(factionKey));
 			if (faction && faction.GetCallsignInfo())
 			{
 				foreach (CVON_GroupFrequencyContainer overrideContainer: faction.GetCallsignInfo().m_aGroupFrequencyOverrides)
@@ -610,6 +627,82 @@ class CVON_RadioComponent: ScriptComponent
 	//(CVON_VehicleRadioComponent).
 	protected void OnChannelsInitialized()
 	{
+	}
+
+	//Can this radio be used at all. Vehicle radios answer from their prefab (CVON_VehicleRadioComponent).
+	//==========================================================================================================================================================================
+	bool HasRadio()
+	{
+		return true;
+	}
+
+	//Authority: a prefab's faction often isn't its users', so the radio keeps its key until someone on another fills it
+	//==========================================================================================================================================================================
+	void KeyFillFromCrew(IEntity character)
+	{
+		if (!HasRadio() || !character)
+			return;
+
+		FactionAffiliationComponent factionComp = FactionAffiliationComponent.Cast(character.FindComponent(FactionAffiliationComponent));
+		if (!factionComp)
+			return;
+
+		string crewKey = factionComp.GetAffiliatedFactionKey();
+		if (crewKey == "" || SharesKey(crewKey))
+			return;
+
+		m_aChannels.Clear();
+		CVON_RadioComponent crewRadio = FindCrewRadio(character);
+		if (crewRadio && !crewRadio.m_aChannels.IsEmpty())
+		{
+			m_sFactionKey = crewKey;
+			m_sOriginalFactionKey = crewKey;
+			m_aChannels.InsertAll(crewRadio.m_aChannels);
+		}
+		else
+		{
+			InitializeForFaction(crewKey);
+		}
+
+		SelectStartingChannel();
+		ApplyKeyForFrequency();
+		BumpAndNotify();
+	}
+
+	//Authority: a key fill replaces the channel list, so radios with a start channel of their own override this
+	//==========================================================================================================================================================================
+	protected void SelectStartingChannel()
+	{
+	}
+
+	//The user's own radio to copy channels from: a long-range one if they have it
+	protected CVON_RadioComponent FindCrewRadio(IEntity character)
+	{
+		CVON_VONGameModeComponent gamemode = CVON_VONGameModeComponent.GetInstance();
+		if (!gamemode)
+			return null;
+
+		array<IEntity> radios = gamemode.GetRadioEntities(character);
+		if (!radios)
+			return null;
+
+		CVON_RadioComponent firstRadio;
+		foreach (IEntity radio: radios)
+		{
+			if (radio == GetOwner())
+				continue;
+
+			CVON_RadioComponent radioComp = CVON_RadioComponent.Cast(radio.FindComponent(CVON_RadioComponent));
+			if (!radioComp || CVON_VehicleRadioComponent.Cast(radioComp))
+				continue;
+
+			if (radioComp.m_eRadioType == CVON_ERadioType.LONG)
+				return radioComp;
+
+			if (!firstRadio)
+				firstRadio = radioComp;
+		}
+		return firstRadio;
 	}
 
 	//Every long-range frequency the frequency config gives a faction: the preset groups' and the faction's

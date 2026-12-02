@@ -62,6 +62,9 @@ class CVON_RadioMenu: MenuBase
 	//Radio component from the above.
 	CVON_RadioComponent m_RadioComponent;
 	
+	//Classified once, so other radios' menus do no station work each frame
+	protected bool m_bStationSet;
+	
 	//Store the pointer cause we need this alot
 	SCR_PlayerController m_PlayerController;
 	
@@ -157,12 +160,20 @@ class CVON_RadioMenu: MenuBase
 		if (!m_RadioComponent)
 		{
 			m_RadioComponent = CVON_RadioComponent.Cast(m_RadioEntity.FindComponent(CVON_RadioComponent));
+			m_bStationSet = CVON_StationaryRadioComponent.Cast(m_RadioComponent) != null;
 			if (m_RadioComponent.m_bPower)
 				PowerOn();
 			else
 				PowerOff();
 		}
 			
+		//A station's set is only for whoever holds its handset: closes when they put it down or lose it
+		if (m_bStationSet && !m_RadioComponent.IsHandsetHeldBy(SCR_PlayerController.GetLocalControlledEntity()))
+		{
+			Close();
+			return;
+		}
+
 		//Update the time if its the time menu
 		if (m_ERadioMenu == CVON_ERadioMenu.TIME)
 		{

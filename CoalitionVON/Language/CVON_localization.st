@@ -145,6 +145,30 @@ StringTable {
    Target_ko_kr "전화선 수리"
    Target_zh_cn "修复电话线"
   }
+  CustomStringTableItem "{10227C313BAB4A01}" {
+   Id "CVON-Action_StationChangeChannel"
+   Target_en_us "Change Channel"
+  }
+  CustomStringTableItem "{CEFF3695129A4B72}" {
+   Id "CVON-Action_StationPickUpHandset"
+   Target_en_us "Pick Up Handset"
+  }
+  CustomStringTableItem "{FEDB476501E1478D}" {
+   Id "CVON-Action_StationRekey"
+   Target_en_us "Fill With Your Key"
+  }
+  CustomStringTableItem "{36630FB17BE446DA}" {
+   Id "CVON-Action_StationReturnHandset"
+   Target_en_us "Return Handset"
+  }
+  CustomStringTableItem "{A6801F21ADA04E54}" {
+   Id "CVON-Action_StationSpeakerOff"
+   Target_en_us "Turn Speaker Off"
+  }
+  CustomStringTableItem "{1442B6D6530B4E22}" {
+   Id "CVON-Action_StationSpeakerOn"
+   Target_en_us "Turn Speaker On"
+  }
   CustomStringTableItem "{A760C5469F12F95C}" {
    Id "CVON-Attribute_PhoneNetwork_Description"
    Target_en_us "Telephones with the same number above 0 are connected. A phone line is laid between them automatically; telephones too far apart for one are connected without it. 0: players have to lay a line to this telephone."
@@ -464,6 +488,10 @@ StringTable {
    Target_ja_jp "電話機を使うと、そこから電話線を敷設できます。落ちている電話線の端のそばで左クリックすると拾い、切断箇所のそばでは修理します。"
    Target_ko_kr "전화기를 사용하면 그곳에서부터 전화선을 가설합니다. 떨어진 전화선 끝 근처에서 좌클릭하면 집어 들고, 절단된 곳 근처에서는 수리합니다."
    Target_zh_cn "使用电话即可从该处敷设线路。在掉落线路的末端旁按左键可将其拾起,在切断处旁按左键可进行修复。"
+  }
+  CustomStringTableItem "{D55CFB2F95EE4492}" {
+   Id "CVON-Hint_StationNoKey"
+   Target_en_us "This set has no key yet. Pick up the handset to key it."
   }
   CustomStringTableItem "{813455412A7B032A}" {
    Id "CVON-Hint_TooManyLines"

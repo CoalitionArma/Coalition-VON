@@ -63,6 +63,8 @@ class CVON_VONContainer
 	bool m_bOnIntercom = false;
 	// SPEAKER: the radio whose speaker plays this transmission (a vehicle's, a carried or dropped radio), and how far it carries
 	RplId m_SpeakerRplId = RplId.Invalid();
+	//Client only, outside the codec: equals m_SpeakerRplId while that speaker is a station, so a new speaker voids it
+	RplId m_StationSpeakerRplId = RplId.Invalid();
 	int m_iSpeakerRange;
 	IEntity m_SpeakerEntity;
 	// The speaker's own muffling (the sender's direct voice may be worked out for the same entry)
