@@ -1319,6 +1319,13 @@ modded class SCR_VONController
 		return false;
 	}
 
+	//A dead listener hears nothing, unless an addon allows this entry: a lobby whose dead players stay in
+	//their body and spectate from a camera, for instance. The entry tells direct voices from radio.
+	bool CanHearWhileDead(int playerId, CVON_VONContainer container)
+	{
+		return false;
+	}
+
 	//Vehicle comms
 	//==========================================================================================================================================================================
 	// The vehicle whose intercom we're on (null on foot, or in a seat without one)
@@ -2164,9 +2171,9 @@ modded class SCR_VONController
 			int loweredDecibels = 0;
 			string frequency = container.m_sFrequency;
 			int outType = container.m_eVonType;
-			if (!m_CharacterController || m_CharacterController.GetLifeState() == ECharacterLifeState.DEAD)
+			if (!m_CharacterController || (m_CharacterController.GetLifeState() == ECharacterLifeState.DEAD && !CanHearWhileDead(playerId, container)))
 			{
-				//Cuts off all incoming audio, cause we're dead.
+				//Cuts off all incoming audio, cause we're dead (unless an addon lets us hear this entry).
 				frequency = "";
 			}
 			else if (container.m_bIsSpectator)
