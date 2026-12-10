@@ -1,5 +1,5 @@
 MetaFileClass {
- Name "{B47A29E1D05C8F63}UI/sounds/PhoneRing_Mid.wav"
+ Name "{6C1D0E7A93B54F28}Sounds/Telephone/PhoneRing.wav"
  Configurations {
   WAVResourceClass PC : "{F72B05D02F3F135E}Configs/System/ResourceTypes/PC/Sound.conf" {
   }

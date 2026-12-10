@@ -51,9 +51,8 @@ class CVON_TelephoneComponent: ScriptComponent
 	bool m_bStowed;
 
 	static const int PUT_DOWN_MS = 1000;	// after it leaves someone's gear, before its lines are run to it
-	static const float RING_NEAR = 6;		// metres: full ring
-	static const float RING_MID = 15;		// quieter
-	static const float RING_FAR = 30;		// faint; beyond this, nothing
+	static const ResourceName RING_PROJECT = "{3D8E1F6A0B92C745}Sounds/Telephone/PhoneRing.acp";
+	static const string RING_EVENT = "SOUND_PHONE_RING";
 
 	//This machine's receiver on the cradle
 	protected IEntity m_Handset;
@@ -119,21 +118,16 @@ class CVON_TelephoneComponent: ScriptComponent
 			RpcDo_Ring();
 	}
 
-	//The ring is a plain sound, not a positioned one, so it comes in three loudnesses picked by how far
-	//the listener is from the telephone
+	//Positioned at the telephone; range and falloff are set in the sound project
 	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
 	protected void RpcDo_Ring()
 	{
 		if (m_bStowed || !GetOwner())
 			return;
 
-		float distance = AudioSystem.GetDistance(GetOwner().GetOrigin());
-		if (distance <= RING_NEAR)
-			AudioSystem.PlaySound("{6C1D0E7A93B54F28}UI/sounds/PhoneRing_Near.wav");
-		else if (distance <= RING_MID)
-			AudioSystem.PlaySound("{B47A29E1D05C8F63}UI/sounds/PhoneRing_Mid.wav");
-		else if (distance <= RING_FAR)
-			AudioSystem.PlaySound("{2E95C8B3F6A1047D}UI/sounds/PhoneRing_Far.wav");
+		vector transform[4];
+		GetOwner().GetWorldTransform(transform);
+		AudioSystem.PlayEvent(RING_PROJECT, RING_EVENT, transform);
 	}
 
 	//Every machine: picked up into someone's gear, or put down again
