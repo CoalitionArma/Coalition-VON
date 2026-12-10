@@ -1,8 +1,6 @@
-//Telephones and phone lines: what a player asks the server to do (CVON_TelephoneActions.c), checked and
-//carried out by CVON_TelephoneNetworkComponent
+//Telephone and phone line requests to the server, carried out by CVON_TelephoneNetworkComponent
 modded class SCR_PlayerController
 {
-	//Pick up or hang up a receiver, lay or connect a line, or disconnect a telephone's lines (CVON_EPhoneRequest)
 	//==========================================================================================================================================================================
 	void CVON_PhoneRequest(RplId phoneId, int request)
 	{
@@ -26,7 +24,6 @@ modded class SCR_PlayerController
 			network.HandlePhoneRequest(GetPlayerId(), user, phone, request);
 	}
 
-	//Cut or repair a piece of phone line, or pick up a dropped line's end (CVON_EPhoneLineRequest)
 	//==========================================================================================================================================================================
 	void CVON_PhoneLineRequest(int lineId, int segment, int request)
 	{
@@ -42,17 +39,30 @@ modded class SCR_PlayerController
 			network.HandleLineRequest(GetPlayerId(), user, lineId, segment, request);
 	}
 
-	//Server: tell this player something about their telephone or line. The text is a string table id
-	//("#CVON-Hint_..."), put into the player's own language on their machine; param fills its %1.
 	//==========================================================================================================================================================================
-	void CVON_PhoneHint(string text, int param = 0)
+	void CVON_PhoneLineStatus()
 	{
-		Rpc(RpcDo_CVON_PhoneHint, text, param);
+		Rpc(RpcAsk_CVON_PhoneLineStatus);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	void RpcAsk_CVON_PhoneLineStatus()
+	{
+		CVON_TelephoneNetworkComponent network = CVON_TelephoneNetworkComponent.GetInstance();
+		if (network)
+			network.HandleLineStatus(GetPlayerId());
+	}
+
+	//Server: text is a string table id, translated on the player's machine; param and param2 fill %1 and %2
+	//==========================================================================================================================================================================
+	void CVON_PhoneHint(string text, int param = 0, int param2 = 0)
+	{
+		Rpc(RpcDo_CVON_PhoneHint, text, param, param2);
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	void RpcDo_CVON_PhoneHint(string text, int param)
+	void RpcDo_CVON_PhoneHint(string text, int param, int param2)
 	{
-		SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate(text, param), "Coalition VON", 5);
+		SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate(text, param, param2), "Coalition VON", 5);
 	}
 }

@@ -1,6 +1,4 @@
-//Cutting phone lines: with an entrenching tool in hand, the gadget key (left mouse button) while standing
-//on a working phone line cuts it there (CVON_TelephoneNetworkComponent). Anywhere else the key does what
-//it always did.
+//The entrenching tool's gadget key cuts a phone line when standing on one; anywhere else it does what it always did
 modded class SCR_CampaignBuildingGadgetToolComponent
 {
 	//------------------------------------------------------------------------------------------------

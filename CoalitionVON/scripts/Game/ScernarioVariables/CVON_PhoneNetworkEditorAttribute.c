@@ -1,5 +1,4 @@
-//Game Master attribute on a field telephone: its pre-wired network. Telephones with the same number
-//above 0 are connected without a phone line; 0 means a line has to be laid to it.
+//Game Master attribute: a field telephone's pre-wired network number (0: none)
 [BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
 class CVON_PhoneNetworkEditorAttribute: SCR_BaseValueListEditorAttribute
 {

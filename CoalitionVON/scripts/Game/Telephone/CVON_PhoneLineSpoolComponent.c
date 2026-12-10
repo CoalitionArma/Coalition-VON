@@ -2,11 +2,8 @@ class CVON_PhoneLineSpoolComponentClass: SCR_GadgetComponentClass
 {
 }
 
-//A spool of field wire. Held in the hand like an entrenching tool, it is what lays phone line
-//(CVON_TelephoneNetworkComponent): "Lay Phone Line From Here" at a telephone needs it in hand, the line
-//stops when it is put away, and it is used up when the line is connected or runs out.
-//With it in hand, the gadget key (left mouse button) does the wire work on the ground: it picks up the
-//end of a dropped line, or repairs a cut.
+//Phone line spool (CVON_TelephoneNetworkComponent). Laying needs it in hand. Its gadget key picks up a
+//dropped line's end, repairs a cut or, while laying, shows how much wire is laid and left.
 //==========================================================================================================================================================================
 class CVON_PhoneLineSpoolComponent: SCR_GadgetComponent
 {
@@ -17,7 +14,6 @@ class CVON_PhoneLineSpoolComponent: SCR_GadgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//Our own character took the spool in hand: say what it does
 	override protected void ModeSwitch(EGadgetMode mode, IEntity charOwner)
 	{
 		super.ModeSwitch(mode, charOwner);
@@ -32,7 +28,6 @@ class CVON_PhoneLineSpoolComponent: SCR_GadgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//The gadget key, on the machine of the player holding the spool
 	override void ActivateAction()
 	{
 		ChimeraCharacter character = GetCharacterOwner();
@@ -47,6 +42,12 @@ class CVON_PhoneLineSpoolComponent: SCR_GadgetComponent
 		int lineId, segment, request;
 		if (!network.FindLineWork(character.GetOrigin(), controller.GetPlayerId(), lineId, segment, request))
 		{
+			if (network.GetCarriedLine(controller.GetPlayerId()))
+			{
+				controller.CVON_PhoneLineStatus();
+				return;
+			}
+
 			SCR_HintManagerComponent.ShowCustomHint(WidgetManager.Translate("#CVON-Hint_NoLineInReach"), WidgetManager.Translate("#CVON-Item_PhoneLineSpool_Name"), 3);
 			return;
 		}

@@ -1,4 +1,3 @@
-//Shared by the telephone's actions
 class CVON_TelephoneActionBase: SCR_ScriptedUserAction
 {
 	//------------------------------------------------------------------------------------------------
@@ -26,8 +25,6 @@ class CVON_TelephoneActionBase: SCR_ScriptedUserAction
 	}
 }
 
-//"Pick Up Receiver" / "Hang Up Receiver": while you hold it you talk with everyone holding a receiver on
-//the telephones this one is connected to
 class CVON_TelephoneHandsetAction: CVON_TelephoneActionBase
 {
 	//------------------------------------------------------------------------------------------------
@@ -46,7 +43,6 @@ class CVON_TelephoneHandsetAction: CVON_TelephoneActionBase
 		if (phone.m_iHolderId == SCR_PlayerController.GetLocalPlayerId())
 			return true;
 
-		//Someone else is holding it
 		if (phone.m_iHolderId != 0)
 			return false;
 
@@ -65,8 +61,6 @@ class CVON_TelephoneHandsetAction: CVON_TelephoneActionBase
 	}
 }
 
-//"Lay Phone Line From Here" with a phone line spool held in your hand; then at another telephone "Connect Phone
-//Line", or back at the first one "Reel Phone Line Back In"
 class CVON_TelephoneLineAction: CVON_TelephoneActionBase
 {
 	//Looked up at most twice a second, not every frame the action is on screen
@@ -133,7 +127,6 @@ class CVON_TelephoneLineAction: CVON_TelephoneActionBase
 	}
 }
 
-//"Disconnect Phone Lines": rips out every line on this telephone
 class CVON_TelephoneDisconnectAction: CVON_TelephoneActionBase
 {
 	//------------------------------------------------------------------------------------------------
@@ -161,13 +154,11 @@ class CVON_TelephoneDisconnectAction: CVON_TelephoneActionBase
 	}
 }
 
-//On each piece of wire. With an entrenching tool in hand: "Cut Phone Line" on a working line. With a
-//phone line spool in hand: "Repair Phone Line" next to a cut, and "Pick Up Phone Line" at the end of a
-//dropped line. The wire pieces are local to each machine, so the action only asks the server
-//(SCR_PlayerController.CVON_PhoneLineRequest), which checks it all again.
+//The wire pieces are local to each machine, so the action only asks the server
+//(SCR_PlayerController.CVON_PhoneLineRequest), which checks it all again
 class CVON_PhoneLineSegmentAction: SCR_ScriptedUserAction
 {
-	//What is in our hand, looked up at most twice a second rather than every frame the wire is on screen
+	//Looked up at most twice a second, not every frame the action is on screen
 	protected bool m_bHoldsTool;
 	protected bool m_bHoldsSpool;
 	protected float m_fNextHandCheck;

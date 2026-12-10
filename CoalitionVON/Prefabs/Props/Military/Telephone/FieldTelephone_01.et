@@ -4,9 +4,41 @@ GenericEntity {
   MeshObject "{299E6697603ACDF9}" {
    Object "{4C62FC6016939BC3}assets/Telephone/Field_Telephone_WW2_Base.xob"
   }
-  RigidBody "{B3FEF44744758C64}" {
-   ModelGeometry 1
-   Static 1
+  InventoryItemComponent "{7C3A91E5B2D04F68}" {
+   Attributes SCR_ItemAttributeCollection "{A1F64D0C73E9B852}" {
+    ItemDisplayName UIInfo "{D95B2E7F4A0C6138}" {
+     Name "#CVON-EditableEntity_FieldTelephone_Name"
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 4.5
+     SizeSetupStrategy Manual
+     ItemDimensions 28 15 12
+     ItemVolume 2500
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{58E0C4B91A7D3F26}" {
+      CameraPreset Front
+      CameraOrbitAngles -25 25 0
+      CameraDistanceToItem 2.6
+      FOV 10
+     }
+    }
+    m_Size SLOT_2x2
+    m_SlotType SLOT_LOADOUT_STORAGE
+    m_bStackable 0
+   }
+  }
+  SCR_SoundDataComponent "{3F8B6D2A905E1C74}" {
+   m_aAudioSourceConfiguration {
+    SCR_AudioSourceConfiguration "{E4A7195C0B3D862F}" {
+     m_sSoundProject "{12A94705DF2BFD25}Sounds/Items/_SharedData/PickUp/Items_PickUp_Generic.acp"
+     m_sSoundEventName "SOUND_PICK_UP"
+    }
+    SCR_AudioSourceConfiguration "{90D2F6B38E4A157C}" {
+     m_sSoundProject "{CC0E5A1324E761C1}Sounds/Items/_SharedData/Drop/Items_Drop_Generic.acp"
+     m_sSoundEventName "SOUND_DROP"
+    }
+   }
   }
   ActionsManagerComponent "{26C5A3324BBADFBA}" {
    ActionContexts {
@@ -19,6 +51,15 @@ GenericEntity {
     }
    }
    additionalActions {
+    SCR_PickUpItemAction "{C6E19A4D7F2B3085}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo SCR_ActionUIInfo "{1B7D4F9E62A8C053}" {
+      Name "#AR-Inventory_PickUp"
+      m_sIconName "pick-up"
+     }
+    }
     CVON_TelephoneHandsetAction "{B5B16A76FE4C9556}" {
      ParentContextList {
       "default"
@@ -54,6 +95,8 @@ GenericEntity {
    m_vLinePoint 0 0.02 0
   }
   RplComponent "{37837319ADCF553B}" {
+   "Rpl State Override" Runtime
+   "Parent Node From Parent Entity" 0
   }
   Hierarchy "{B191BD84D0471831}" {
   }

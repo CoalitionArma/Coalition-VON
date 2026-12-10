@@ -24,10 +24,14 @@ class CVON_PhoneLine
 	int m_iCarrierId;
 	//The segment (node i to i + 1) that was cut out, -1 when whole
 	int m_iCutSegment = -1;
-	//Metres of wire left to lay
 	int m_iRemaining;
 	//Server: laid by the game between two pre-wired telephones (WirePrewired), not by a player
 	bool m_bGenerated;
+	//Server: the spool this wire came off is gone (used up when the line was connected or ran out), so
+	//connecting it again does not cost another one
+	bool m_bSpoolSpent;
+	//Server: ticks its carrier has gone without the spool in hand (-1: laying from a vehicle)
+	int m_iLowered;
 	ref array<vector> m_aNodes = {};
 
 	//This machine's wire pieces, by segment index (CVON_TelephoneNetworkComponent.RefreshLine)
@@ -38,13 +42,11 @@ class CVON_PhoneLine
 		return m_PhoneB != RplId.Invalid();
 	}
 
-	//Carries speech between its two telephones
 	bool IsLive()
 	{
 		return IsConnected() && m_iCutSegment < 0;
 	}
 
-	//Lying on the ground, waiting for someone to pick it up and carry on
 	bool IsLooseEnd()
 	{
 		return !IsConnected() && m_iCarrierId == 0;
@@ -56,7 +58,6 @@ class CVON_PhoneLine
 	}
 }
 
-//Finds the phone line spool someone holds in their hand
 class CVON_PhoneLineSpoolPredicate: InventorySearchPredicate
 {
 	void CVON_PhoneLineSpoolPredicate()
@@ -71,7 +72,22 @@ class CVON_PhoneLineSpoolPredicate: InventorySearchPredicate
 	}
 }
 
-//Finds the entrenching tool someone holds in their hand
+class CVON_PhoneLineAnySpoolPredicate: InventorySearchPredicate
+{
+	//A spool that is on its way out (just used up) and must not be found again
+	IEntity m_Exclude;
+
+	void CVON_PhoneLineAnySpoolPredicate()
+	{
+		QueryComponentTypes.Insert(CVON_PhoneLineSpoolComponent);
+	}
+
+	override protected bool IsMatch(BaseInventoryStorageComponent storage, IEntity item, array<GenericComponent> queriedComponents, array<BaseItemAttributeData> queriedAttributes)
+	{
+		return item != m_Exclude;
+	}
+}
+
 class CVON_HeldEntrenchingToolPredicate: InventorySearchPredicate
 {
 	void CVON_HeldEntrenchingToolPredicate()
@@ -91,18 +107,9 @@ class CVON_TelephoneNetworkComponentClass: SCR_BaseGameModeComponentClass
 }
 
 //Field telephones (CVON_TelephoneComponent) and the phone lines between them. On the game mode so every
-//client has it whatever the distance: a phone two kilometres away isn't streamed in, and neither is the
-//player talking into it.
-//
-//Party line: telephones joined by whole phone lines, or sharing a pre-wired network number, form one
-//circuit. Pre-wired telephones within m_iPrewiredLineRange of each other get a real line, laid by the
-//server (WirePrewired); further apart they are connected without one. Everyone holding a receiver
-//on a circuit hears everyone else on it, as on a vehicle intercom
+//client has it whatever the distance: far telephones and far talkers aren't streamed in.
+//Telephones joined by whole lines, or sharing a pre-wired network number, form one circuit
 //(SCR_VONController.UpdateMembership reads GetPlayerCircuit).
-//
-//Laying a line: "Lay Phone Line From Here" at a telephone takes a spool from the player's inventory. The
-//server then drops a node behind them every few metres until they use "Connect Phone Line" at another
-//telephone. The wire is drawn on each client from those nodes, only near the camera.
 //==========================================================================================================================================================================
 class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 {
@@ -126,7 +133,10 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 	static const float LINE_REACH = 4;			// metres from a dropped end or a cut to pick it up or repair it
 	static const float CUT_REACH = 1.5;			// metres from the wire itself to cut it with an entrenching tool
 	static const float WIRE_HEIGHT = 0.02;		// metres above the ground
-	static const int MAX_NODES = 600;
+	static const int MAX_NODES = 1000;
+	static const int MOVE_SLACK = 50;  			// metres a telephone can be moved and keep its lines; further, they stay behind
+	static const int LOWERED_TICKS = 40;		// ticks (20 s) a carrier on foot may go without the spool in hand
+	static const int LOWERED_SECONDS = 20;
 	static const int MAX_LINES = 64;
 	static const int TICK_MS = 500;				// server: receiver cords and line laying
 	static const int RENDER_MS = 1000;			// client: which wire pieces exist
@@ -186,7 +196,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		super.OnDelete(owner);
 	}
 
-	//Lookups, every machine
 	//==========================================================================================================================================================================
 	//The circuit this player's receiver is on: 0 when they hold none, or their telephone has no line
 	int GetPlayerCircuit(int playerId)
@@ -212,7 +221,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		return null;
 	}
 
-	//The line this player is laying, or null
 	CVON_PhoneLine GetCarriedLine(int playerId)
 	{
 		if (playerId == 0)
@@ -258,7 +266,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		return null;
 	}
 
-	//Telephones
 	//==========================================================================================================================================================================
 	void RegisterPhone(CVON_TelephoneComponent phone)
 	{
@@ -281,14 +288,12 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		if (!Replication.IsServer())
 			return;
 
-		//Its lines go with it, and the telephones it joined are wired to each other instead
 		if (phoneId != RplId.Invalid())
-			RemoveLinesOf(phoneId);
+			DetachLinesOf(phoneId, true);
 		WirePrewired(phone.m_iPrewiredNetwork);
 		RecomputeCircuits();
 	}
 
-	//Server: a Game Master gave this telephone another pre-wired network number
 	void OnPrewiredNetworkChanged(CVON_TelephoneComponent phone, int previousNetwork)
 	{
 		if (!Replication.IsServer() || !m_aPhones.Contains(phone))
@@ -299,23 +304,25 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		RecomputeCircuits();
 	}
 
-	//Pre-wired lines
 	//==========================================================================================================================================================================
 	//Server: takes this telephone's generated lines up and lays them again from where it is now
 	protected void RewirePhone(CVON_TelephoneComponent phone)
 	{
-		RplId phoneId = phone.GetRplId();
+		RemoveGeneratedLinesOf(phone.GetRplId());
+		phone.m_bPrewiredByLine = false;
+		phone.m_bLinesRippedOut = false;
+		phone.m_vWiredAt = phone.GetLinePoint();
+		WirePrewired(phone.m_iPrewiredNetwork);
+	}
+
+	protected void RemoveGeneratedLinesOf(RplId phoneId)
+	{
 		for (int i = m_aLines.Count() - 1; i >= 0; i--)
 		{
 			CVON_PhoneLine line = m_aLines[i];
 			if (line.m_bGenerated && (line.m_PhoneA == phoneId || line.m_PhoneB == phoneId))
 				RemoveLine(line);
 		}
-
-		phone.m_bPrewiredByLine = false;
-		phone.m_bLinesRippedOut = false;
-		phone.m_vWiredAt = phone.GetLinePoint();
-		WirePrewired(phone.m_iPrewiredNetwork);
 	}
 
 	//Server: lays the missing lines of a pre-wired network. Shortest first, between telephones no wire
@@ -339,7 +346,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 
 			parent.Set(id, id);
 			//Lines a player ripped out stay out
-			if (phone.m_iPrewiredNetwork == network && !phone.m_bLinesRippedOut)
+			if (phone.m_iPrewiredNetwork == network && !phone.m_bLinesRippedOut && !phone.m_bStowed)
 				phones.Insert(phone);
 		}
 
@@ -422,9 +429,8 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		line.m_aNodes.Insert(end);
 	}
 
-	//Server: a Game Master moved something. The generated lines of a telephone that is no longer where
-	//they were laid to are laid again. Telephones are checked by position, not by the entity that moved:
-	//one moved inside a composition is reported as its composition.
+	//Server: a Game Master moved something. Telephones are checked by position, not by the entity that
+	//moved: one moved inside a composition is reported as its composition.
 	protected void HookMoves()
 	{
 		if (m_bMoveHooked)
@@ -440,21 +446,148 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 
 	protected void OnEditableEntityMoved(SCR_EditableEntityComponent editableEntity, vector prevTransform[4])
 	{
-		bool moved = false;
 		foreach (CVON_TelephoneComponent phone: m_aPhones)
 		{
-			if (!phone || vector.DistanceSq(phone.GetLinePoint(), phone.m_vWiredAt) < 0.01)
-				continue;
-
-			RewirePhone(phone);
-			moved = true;
+			if (phone)
+				OnPhoneMoved(phone);
 		}
-		if (moved)
-			RecomputeCircuits();
 	}
 
-	//Server: who can hear whom. Telephones joined by whole lines or a shared pre-wired network number are
-	//one circuit; a telephone on its own is on none.
+	//Server: this telephone may have been moved (by a Game Master, or picked up and put down again).
+	//Lines laid by players follow it up to MOVE_SLACK metres: the wire is run on from where it attached
+	//to where the telephone is now. Further than that they stay behind as loose ends. Generated lines
+	//are laid again.
+	void OnPhoneMoved(CVON_TelephoneComponent phone)
+	{
+		if (!Replication.IsServer() || phone.m_bStowed || !m_aPhones.Contains(phone))
+			return;
+
+		vector point = phone.GetLinePoint();
+		float moved = vector.Distance(point, phone.m_vWiredAt);
+		if (moved < 0.1)
+			return;
+
+		RplId phoneId = phone.GetRplId();
+		int extraNodes = Math.Ceil(moved / MAX_SEGMENT);
+		for (int i = m_aLines.Count() - 1; i >= 0; i--)
+		{
+			CVON_PhoneLine line = m_aLines[i];
+			if (line.m_bGenerated || (line.m_PhoneA != phoneId && line.m_PhoneB != phoneId))
+				continue;
+
+			if (moved > MOVE_SLACK || line.m_aNodes.Count() + extraNodes > MAX_NODES)
+			{
+				DetachLine(line, phoneId);
+				continue;
+			}
+
+			//The wire is run on from the line's last node, so a line that starts here is turned round first
+			bool startsHere = line.m_PhoneA == phoneId;
+			if (startsHere)
+				ReverseLine(line);
+
+			int remaining = line.m_iRemaining;
+			AppendNodes(line, point);
+			line.m_iRemaining = remaining;
+
+			if (startsHere)
+				ReverseLine(line);
+		}
+
+		RewirePhone(phone);
+		RecomputeCircuits();
+	}
+
+	void OnPhoneStowed(CVON_TelephoneComponent phone)
+	{
+		if (!Replication.IsServer() || !m_aPhones.Contains(phone))
+			return;
+
+		//Its receiver is hung up. The lines players laid stay on it until it is put down (OnPhoneMoved);
+		//generated ones are taken up, and the telephones it joined are wired to each other.
+		phone.SetHolderServer(0);
+		RemoveGeneratedLinesOf(phone.GetRplId());
+		WirePrewired(phone.m_iPrewiredNetwork);
+		RecomputeCircuits();
+	}
+
+	//Server: takes a line off this telephone and leaves the wire where it lies, its loose end at the
+	//telephone, to be picked up with a spool and connected again. A line that had not reached a second
+	//telephone has nothing left to hold it and goes.
+	protected void DetachLine(CVON_PhoneLine line, RplId phoneId)
+	{
+		if (!line.IsConnected())
+		{
+			RemoveLine(line);
+			return;
+		}
+
+		//The loose end is always the last node
+		if (line.m_PhoneA == phoneId)
+			ReverseLine(line);
+
+		line.m_PhoneB = RplId.Invalid();
+		line.m_iCarrierId = 0;
+		line.m_bGenerated = false;
+		line.m_bSpoolSpent = true;
+		//Enough slack to connect it again nearby without a fresh spool
+		if (line.m_iRemaining < MOVE_SLACK)
+			line.m_iRemaining = MOVE_SLACK;
+		SendLineState(line);
+	}
+
+	//Server: detaches every line on this telephone. removeGenerated: lines the game laid are taken up
+	//instead (the telephone is gone or moved, and WirePrewired lays them again).
+	protected void DetachLinesOf(RplId phoneId, bool removeGenerated)
+	{
+		for (int i = m_aLines.Count() - 1; i >= 0; i--)
+		{
+			CVON_PhoneLine line = m_aLines[i];
+			if (line.m_PhoneA != phoneId && line.m_PhoneB != phoneId)
+				continue;
+
+			if (removeGenerated && line.m_bGenerated)
+				RemoveLine(line);
+			else
+				DetachLine(line, phoneId);
+		}
+	}
+
+	//Server: turns a line round on every machine, so its first telephone and node become its last
+	protected void ReverseLine(CVON_PhoneLine line)
+	{
+		ApplyLineReverse(line.m_iId);
+		Rpc(RpcDo_LineReverse, line.m_iId);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
+	protected void RpcDo_LineReverse(int lineId)
+	{
+		ApplyLineReverse(lineId);
+	}
+
+	protected void ApplyLineReverse(int lineId)
+	{
+		CVON_PhoneLine line = FindLine(lineId);
+		if (!line)
+			return;
+
+		ClearSegments(line);
+
+		int count = line.m_aNodes.Count();
+		for (int i = 0; i < count / 2; i++)
+		{
+			line.m_aNodes.SwapItems(i, count - 1 - i);
+		}
+
+		RplId first = line.m_PhoneA;
+		line.m_PhoneA = line.m_PhoneB;
+		line.m_PhoneB = first;
+		if (line.m_iCutSegment >= 0)
+			line.m_iCutSegment = line.GetSegmentCount() - 1 - line.m_iCutSegment;
+		OnLineChanged(line);
+	}
+
 	//==========================================================================================================================================================================
 	void RecomputeCircuits()
 	{
@@ -501,7 +634,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 				Union(parent, line.m_PhoneA, line.m_PhoneB);
 		}
 
-		//How many telephones on each circuit
 		map<int, int> size = new map<int, int>();
 		foreach (int id, int unused: parent)
 		{
@@ -513,7 +645,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		m_aPhoneUserCircuits.Clear();
 		foreach (CVON_TelephoneComponent phone: m_aPhones)
 		{
-			if (!phone || phone.m_iHolderId == 0)
+			if (!phone)
 				continue;
 
 			int circuit = 0;
@@ -524,6 +656,10 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 				if (size.Get(root) > 1)
 					circuit = root;
 			}
+			phone.m_iCircuit = circuit;
+			if (phone.m_iHolderId == 0)
+				continue;
+
 			m_aPhoneUserIds.Insert(phone.m_iHolderId);
 			m_aPhoneUserCircuits.Insert(circuit);
 		}
@@ -560,7 +696,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 	//==========================================================================================================================================================================
 	void HandlePhoneRequest(int playerId, IEntity user, CVON_TelephoneComponent phone, int request)
 	{
-		if (!Replication.IsServer() || !user || !phone)
+		if (!Replication.IsServer() || !user || !phone || phone.m_bStowed)
 			return;
 
 		if (request == CVON_EPhoneRequest.HANDSET)
@@ -575,7 +711,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			if (phone.m_iHolderId != 0 || !phone.CanReach(user, PHONE_REACH))
 				return;
 
-			//One receiver at a time
 			CVON_TelephoneComponent held = GetHeldPhone(playerId);
 			if (held)
 				held.SetHolderServer(0);
@@ -591,7 +726,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			//A pre-wired telephone's generated lines are not laid again behind the player's back
 			if (phone.m_bPrewiredByLine)
 				phone.m_bLinesRippedOut = true;
-			RemoveLinesOf(phone.GetRplId());
+			DetachLinesOf(phone.GetRplId(), false);
 			RecomputeCircuits();
 			return;
 		}
@@ -604,11 +739,22 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 	{
 		phone.SetHolderServer(playerId);
 		RecomputeCircuits();
-		if (playerId != 0)
-			StartTick();
+		if (playerId == 0)
+			return;
+
+		StartTick();
+
+		//Someone came on the line: every telephone on the circuit whose receiver is down rings
+		if (phone.m_iCircuit == 0)
+			return;
+
+		foreach (CVON_TelephoneComponent other: m_aPhones)
+		{
+			if (other && other != phone && other.m_iCircuit == phone.m_iCircuit && other.m_iHolderId == 0 && !other.m_bStowed)
+				other.RingServer();
+		}
 	}
 
-	//Start a line here, connect the one we carry, or reel it back in at the telephone it came from
 	protected void HandleLineAtPhone(int playerId, IEntity user, CVON_TelephoneComponent phone)
 	{
 		RplId phoneId = phone.GetRplId();
@@ -633,9 +779,13 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			AppendNodes(carried, phone.GetLinePoint());
 			carried.m_PhoneB = phoneId;
 			carried.m_iCarrierId = 0;
+			carried.m_iLowered = 0;
 			SendLineState(carried);
 			RecomputeCircuits();
-			UseUpSpool(user);
+			//Wire that was laid before and left on the ground has had its spool already
+			if (!carried.m_bSpoolSpent)
+				UseUpSpool(user);
+			carried.m_bSpoolSpent = true;
 			Notify(playerId, "#CVON-Hint_LineConnected");
 			return;
 		}
@@ -680,7 +830,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 
 		if (request == CVON_EPhoneLineRequest.CUT)
 		{
-			//Only a connected line carries anything worth cutting, and it takes an entrenching tool
 			if (!line.IsLive() || !HoldsEntrenchingTool(user))
 				return;
 
@@ -695,7 +844,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			return;
 		}
 
-		//The rest is wire work: it needs the spool in hand
 		if (!HoldsSpool(user))
 		{
 			Notify(playerId, "#CVON-Hint_HoldSpool");
@@ -720,9 +868,13 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 
 			//Run out: the spool in hand is a fresh one
 			if (line.m_iRemaining < NODE_SPACING)
+			{
 				line.m_iRemaining += m_iSpoolLength;
+				line.m_bSpoolSpent = false;
+			}
 
 			line.m_iCarrierId = playerId;
+			line.m_iLowered = 0;
 			SendLineState(line);
 			StartTick();
 			Notify(playerId, "#CVON-Hint_LayingLeft", line.m_iRemaining);
@@ -748,14 +900,13 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 	}
 
 	//text: a string table id; param fills its %1
-	protected void Notify(int playerId, string text, int param = 0)
+	protected void Notify(int playerId, string text, int param = 0, int param2 = 0)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
 		if (controller)
-			controller.CVON_PhoneHint(text, param);
+			controller.CVON_PhoneHint(text, param, param2);
 	}
 
-	//Spools
 	//==========================================================================================================================================================================
 	//Any machine: what this character holds in their gadget hand. The character controller replicates it,
 	//so the server and every client agree, whoever controls the character.
@@ -772,7 +923,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		return controller.GetAttachedGadgetAtLeftHandSlot();
 	}
 
-	//Any machine: the phone line spool this character holds in their hand, or null
 	IEntity FindHeldSpool(IEntity character)
 	{
 		IEntity held = GetHeldGadget(character);
@@ -796,22 +946,55 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		return !m_bLineNeedsSpool || FindHeldSpool(character) != null;
 	}
 
-	//Server: the wire on this spool is all in the line now
-	protected void UseUpSpool(IEntity character)
+	protected IEntity UseUpSpool(IEntity character)
 	{
 		if (!m_bLineNeedsSpool)
-			return;
+			return null;
 
-		IEntity spool = FindHeldSpool(character);
+		IEntity spool = FindAnySpool(character, null);
 		if (!spool)
-			return;
+			return null;
 
 		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
 		if (!inventory || !inventory.TryDeleteItem(spool))
 			RplComponent.DeleteRplEntity(spool, false);
+		return spool;
 	}
 
-	//Any machine: an entrenching tool in this character's hand
+	//Any machine: a phone line spool this character has. The one in their hand first, then one in
+	//their gear, then, from a vehicle seat, one in the vehicle's cargo. exclude: a spool not to find.
+	IEntity FindAnySpool(IEntity character, IEntity exclude)
+	{
+		if (!character)
+			return null;
+
+		IEntity held = FindHeldSpool(character);
+		if (held && held != exclude)
+			return held;
+
+		CVON_PhoneLineAnySpoolPredicate predicate = new CVON_PhoneLineAnySpoolPredicate();
+		predicate.m_Exclude = exclude;
+
+		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (inventory)
+		{
+			IEntity carried = inventory.FindItem(predicate, EStoragePurpose.PURPOSE_ANY);
+			if (carried)
+				return carried;
+		}
+
+		BaseCompartmentSlot seat = CVON_VehicleComms.GetSeat(character);
+		if (!seat || !seat.GetOwner())
+			return null;
+
+		IEntity vehicle = seat.GetOwner().GetRootParent();
+		InventoryStorageManagerComponent cargo = InventoryStorageManagerComponent.Cast(vehicle.FindComponent(InventoryStorageManagerComponent));
+		if (!cargo)
+			return null;
+
+		return cargo.FindItem(predicate, EStoragePurpose.PURPOSE_ANY);
+	}
+
 	bool HoldsEntrenchingTool(IEntity character)
 	{
 		if (!character)
@@ -829,7 +1012,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		return inventory.FindItem(predicate, EStoragePurpose.PURPOSE_ANY) != null;
 	}
 
-	//Distance from a point to the piece of wire between two nodes
 	static float DistanceToSegment(vector point, vector a, vector b)
 	{
 		vector ab = b - a;
@@ -884,7 +1066,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			int candidateRequest;
 			if (line.IsLooseEnd())
 			{
-				//One line at a time
 				if (GetCarriedLine(playerId))
 					continue;
 				candidate = segments - 1;
@@ -898,7 +1079,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			if (candidate < 0)
 				continue;
 
-			//The loose end itself, or the middle of the gap
 			vector point = line.m_aNodes[candidate + 1];
 			if (candidateRequest == CVON_EPhoneLineRequest.REPAIR)
 				point = (line.m_aNodes[candidate] + line.m_aNodes[candidate + 1]) * 0.5;
@@ -933,8 +1113,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		bool holdersChanged = false;
 		PlayerManager playerManager = GetGame().GetPlayerManager();
 
-		//The cord only reaches so far, and the receiver drops when its holder dies, is knocked out, gets in
-		//a vehicle or leaves
 		foreach (CVON_TelephoneComponent phone: m_aPhones)
 		{
 			if (!phone || phone.m_iHolderId == 0)
@@ -985,11 +1163,38 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		}
 
 		int carrierId = line.m_iCarrierId;
-		if (!HoldsSpool(carrier))
+		bool seated = CVON_VehicleComms.GetSeat(carrier) != null;
+		if (HoldsSpool(carrier))
+		{
+			line.m_iLowered = 0;
+		}
+		else if (!FindAnySpool(carrier, null))
 		{
 			DropEnd(line);
 			Notify(carrierId, "#CVON-Hint_SpoolPutAway");
 			return;
+		}
+		else if (seated)
+		{
+			//From a vehicle seat the spool only has to be on board: in their gear or in the cargo
+			if (line.m_iLowered != -1)
+				Notify(carrierId, "#CVON-Hint_LayingFromVehicle");
+			line.m_iLowered = -1;
+		}
+		else
+		{
+			//On foot the hand lets go of it to climb, vault or get out of a vehicle: time to take it up again
+			if (line.m_iLowered < 0)
+				line.m_iLowered = 0;
+			line.m_iLowered++;
+			if (line.m_iLowered == 1)
+				Notify(carrierId, "#CVON-Hint_SpoolLowered", LOWERED_SECONDS);
+			if (line.m_iLowered > LOWERED_TICKS)
+			{
+				DropEnd(line);
+				Notify(carrierId, "#CVON-Hint_SpoolPutAway");
+				return;
+			}
 		}
 
 		vector position = GetLayPoint(carrier);
@@ -1003,16 +1208,51 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			return;
 		}
 
+		int before = line.m_iRemaining;
 		AppendNodes(line, position);
 		if (line.m_iRemaining > 0 && line.m_aNodes.Count() < MAX_NODES)
+		{
+			if (before / 100 != line.m_iRemaining / 100)
+				Notify(carrierId, "#CVON-Hint_LayingLeft", line.m_iRemaining);
 			return;
+		}
 
-		UseUpSpool(carrier);
+		IEntity used = UseUpSpool(carrier);
+		line.m_bSpoolSpent = true;
+
+		//In a vehicle the next spool on board carries straight on
+		if (seated && m_bLineNeedsSpool && line.m_aNodes.Count() < MAX_NODES && FindAnySpool(carrier, used))
+		{
+			line.m_iRemaining = line.m_iRemaining + m_iSpoolLength;
+			line.m_bSpoolSpent = false;
+			Notify(carrierId, "#CVON-Hint_NextSpool", line.m_iRemaining);
+			return;
+		}
+
 		DropEnd(line);
 		Notify(carrierId, "#CVON-Hint_SpoolEmpty");
 	}
 
-	//Where the wire meets the ground under its carrier (from a vehicle seat: the ground below)
+	void HandleLineStatus(int playerId)
+	{
+		CVON_PhoneLine line = GetCarriedLine(playerId);
+		if (!Replication.IsServer() || !line)
+			return;
+
+		float laid = 0;
+		int segments = line.GetSegmentCount();
+		for (int i = 0; i < segments; i++)
+		{
+			laid += vector.Distance(line.m_aNodes[i], line.m_aNodes[i + 1]);
+		}
+
+		int remaining = line.m_iRemaining;
+		if (remaining < 0)
+			remaining = 0;
+		int laidMetres = Math.Round(laid);
+		Notify(playerId, "#CVON-Hint_LayingStatus", laidMetres, remaining);
+	}
+
 	protected vector GetLayPoint(IEntity carrier)
 	{
 		vector position = carrier.GetOrigin();
@@ -1056,6 +1296,7 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 	protected void DropEnd(CVON_PhoneLine line)
 	{
 		line.m_iCarrierId = 0;
+		line.m_iLowered = 0;
 		SendLineState(line);
 	}
 
@@ -1085,7 +1326,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		OnLineChanged(line);
 	}
 
-	//Server to every client: phone lines
 	//==========================================================================================================================================================================
 	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
 	protected void RpcDo_LineCreate(int lineId, RplId phoneA, vector start, int carrierId, int remaining)
@@ -1314,7 +1554,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 			IEntity piece;
 			line.m_mSegments.Find(i, piece);
 
-			//The cut takes one piece out
 			if (i == line.m_iCutSegment)
 			{
 				if (piece)
@@ -1400,7 +1639,6 @@ class CVON_TelephoneNetworkComponent: SCR_BaseGameModeComponent
 		line.m_mSegments.Clear();
 	}
 
-	//This machine: tell the player what their receiver is connected to, once per change
 	//==========================================================================================================================================================================
 	protected void OnPhoneUsersChanged()
 	{
