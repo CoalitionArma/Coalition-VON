@@ -11,6 +11,7 @@ SCR_ChimeraCharacter {
      }
      Radius 0.65
      FilterActionsUsingCache 0
+     LineOfSightCheck 1
      SkipCullingPlaneDetection 1
     }
     UserActionContext "{663D0A549C01DF55}" {
@@ -18,6 +19,7 @@ SCR_ChimeraCharacter {
      Position PointInfo "{663D0A549B976D3C}" {
       Offset 0 1.3365 -0.2041
      }
+     LineOfSightCheck 1
     }
    }
    additionalActions {
