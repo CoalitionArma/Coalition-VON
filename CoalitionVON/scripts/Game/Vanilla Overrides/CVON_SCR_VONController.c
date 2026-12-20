@@ -291,9 +291,9 @@ modded class SCR_VONController
 		if (!factionComp || factionComp.GetAffiliatedFactionKey() == "")
 			return;
 
-		if (radio.SharesKey(factionComp.GetAffiliatedFactionKey()))
+		if (radio.SharesKey(factionComp.GetAffiliatedFactionKey()) && !radio.NeedsChannelsFrom(m_Player))
 		{
-			SCR_HintManagerComponent.ShowCustomHint("Vehicle radio is already on your encryption", "Coalition VON", 2);
+			SCR_HintManagerComponent.ShowCustomHint("Vehicle radio already has your encryption and channels", "Coalition VON", 2);
 			return;
 		}
 
