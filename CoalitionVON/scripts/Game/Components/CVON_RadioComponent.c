@@ -648,7 +648,7 @@ class CVON_RadioComponent: ScriptComponent
 			return;
 
 		string crewKey = factionComp.GetAffiliatedFactionKey();
-		if (crewKey == "" || SharesKey(crewKey))
+		if (crewKey == "" || (SharesKey(crewKey) && !NeedsChannelsFrom(character)))
 			return;
 
 		m_aChannels.Clear();
@@ -673,6 +673,22 @@ class CVON_RadioComponent: ScriptComponent
 	//==========================================================================================================================================================================
 	protected void SelectStartingChannel()
 	{
+	}
+
+	bool NeedsChannelsFrom(IEntity character)
+	{
+		CVON_RadioComponent crewRadio = FindCrewRadio(character);
+		if (!crewRadio || crewRadio.m_aChannels.IsEmpty())
+			return false;
+
+		if (crewRadio.m_aChannels.Count() > m_aChannels.Count() || m_aChannels.Count() > crewRadio.m_aChannels.Count() + 1)
+			return true;
+
+		foreach (int i, string channel: crewRadio.m_aChannels)
+			if (channel != m_aChannels[i])
+				return true;
+
+		return false;
 	}
 
 	//The user's own radio to copy channels from: a long-range one if they have it
